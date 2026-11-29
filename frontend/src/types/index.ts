@@ -83,11 +83,17 @@ export interface ResultadoBusca {
   score: number;
 }
 
-export interface Norma {
+export type ResultadoNorma = "forca_max" | "tensao_max" | "alongamento";
+export type ModeloRelatorioNorma = "padrao" | "solda_topo";
+
+export type RequisitoNorma = Requisito;
+
+/** Parâmetros que o laboratório configura numa norma (os cálculos são do sistema). */
+export interface NormaIn {
   codigo: string;
+  titulo: string;
   tipo: "tracao" | "flexao";
   material: string;
-  titulo: string;
   corpo_prova: string;
   velocidade_mm_min: number | null;
   comprimento_inicial_mm?: number | null;
@@ -95,7 +101,27 @@ export interface Norma {
   span_mm?: number | null;
   largura_mm?: number | null;
   espessura_mm?: number | null;
+  num_cps?: number | null;
+  modelo_relatorio: ModeloRelatorioNorma;
+  resultados: ResultadoNorma[];
+  requisitos: RequisitoNorma[];
   observacao: string;
+  base?: string;
+}
+
+export interface Norma extends NormaIn {
+  /** null nas normas de fábrica */
+  id: number | null;
+  origem: "fabrica" | "usuario";
+  travada: boolean;
+  ativa: boolean;
+  revisao: number | null;
+  criado_por: string;
+  criado_por_nome: string;
+  criado_em: string | null;
+  alterado_por: string;
+  alterado_por_nome: string;
+  alterado_em: string | null;
 }
 
 export type StatusQualidade = "ok" | "aviso" | "erro" | "info";
@@ -636,7 +662,7 @@ export interface ReportRequest {
   assinar_emissor?: boolean;
   requisitos?: Requisito[];
   conclusao_manual?: string;
-  norma_relatorio?: "NBR 15561" | "NBR 14683-1" | "ISO 13953";
+  norma_relatorio?: string;
   falhas?: Record<string, string>;
   include_empresa: boolean;
   include_cliente: boolean;
@@ -682,6 +708,8 @@ export interface UsuarioLogado {
   gerencia_usuarios: boolean;
   // Pode abrir as Configurações: registradores, CLP, modo da máquina (só o desenvolvedor)
   configura: boolean;
+  // Pode criar/editar as normas do usuário (desenvolvedor ou liberado pelo mestre)
+  configura_normas: boolean;
   trocar_senha: boolean;
 }
 
@@ -694,6 +722,7 @@ export interface Usuario {
   email: string;
   ativo: boolean;
   trocar_senha: boolean;
+  configura_normas: boolean;
   created_at: string;
   ultimo_login: string | null;
 }
@@ -705,6 +734,7 @@ export interface UsuarioIn {
   registro: string;
   email: string;
   ativo: boolean;
+  configura_normas: boolean;
 }
 
 export interface EventoAuditoria {

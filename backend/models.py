@@ -386,6 +386,11 @@ class ReportRequest(BaseModel):
     #   "ISO 13953" → solda de topo: Fmax por CP e tipo de falha (dúctil/frágil)
     norma_relatorio: str = "NBR 15561"
     falhas: Dict[str, str] = {}        # id do ensaio → "Dúctil" | "Frágil" (ISO 13953)
+    # Preenchidos pelo servidor a partir da biblioteca de normas (o que vier do
+    # navegador é ignorado): "solda_topo" para o modelo dúctil/frágil e os dados da
+    # norma (origem fábrica/usuário, revisão, quem criou/alterou).
+    modelo_norma: str = ""
+    norma_info: Dict[str, Any] = {}
     # Flags de seção
     include_empresa: bool = True
     include_cliente: bool = False

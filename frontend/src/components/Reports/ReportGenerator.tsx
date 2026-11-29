@@ -2,12 +2,12 @@ import { useState, useRef, useEffect } from "react";
 import { useUsuarioOpcional } from "../../hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { X, FileText, Loader2, ChevronDown, Upload, Trash2, BarChart2, Sparkles, Plus } from "lucide-react";
-import { generateReport, getCamposRelatorio } from "../../api/client";
-import { useClientes, useEnsaios } from "../../hooks/useEnsaios";
+import { generateReport, getCamposRelatorio, getNormas } from "../../api/client";
+import { useClientes, useEnsaios, useNormas } from "../../hooks/useEnsaios";
 import { useEnsaiosFlexao } from "../../hooks/useFlexao";
 import type {
   ReportRequest, DadosEmpresa, DadosCliente, DadosAmostra,
-  CondicoesEnsaio, Assinatura, TipoEnsaio, GraficoRelatorio, Requisito,
+  CondicoesEnsaio, Assinatura, TipoEnsaio, GraficoRelatorio, Requisito, Norma,
 } from "../../types";
 
 interface Props {
@@ -33,28 +33,29 @@ const EMPTY_CONDICOES: CondicoesEnsaio = {
   metodo_ensaio: "", certificado_calibracao: "",
 };
 
-// Normas do relatório resumido. NBR 15561 e NBR 14683-1 usam o mesmo modelo
-// (Fmax, σmax, alongamento e requisitos); muda só o requisito que já vem preenchido.
-// ISO 13953 é o modelo de solda de topo (força e dúctil/frágil).
-type NormaRelatorio = "NBR 15561" | "NBR 14683-1" | "ISO 13953";
-const NORMAS: [NormaRelatorio, string][] = [
-  ["NBR 15561", "NBR 15561 (alongamento ≥ 350 %)"],
-  ["NBR 14683-1", "NBR 14683-1 (tensão ≥ 15 MPa e alongamento ≥ 500 %)"],
-  ["ISO 13953", "ISO 13953 (solda de topo: força e dúctil/frágil)"],
+// Normas do relatório resumido: vêm da biblioteca de normas (tela Normas), de
+// fábrica ou configuradas pelo usuário. A norma define o modelo ("padrao": Fmax,
+// σmax, alongamento e requisitos; "solda_topo": força e dúctil/frágil, ex.: ISO 13953)
+// e os requisitos que já vêm preenchidos (editáveis aqui).
+const NORMA_PADRAO = "NBR 15561";
+// Requisito padrão da qualidade enquanto a lista de normas não chega
+const REQUISITOS_PADRAO: Requisito[] = [
+  { propriedade: "alongamento", criterio: ">=", valor: "350", referencia: "NBR 15561" },
 ];
-const REQUISITOS_NORMA: Record<NormaRelatorio, Requisito[]> = {
-  "NBR 15561": [
-    { propriedade: "alongamento", criterio: ">=", valor: "350", referencia: "NBR 15561" },
-  ],
-  "NBR 14683-1": [
-    { propriedade: "tensao_max", criterio: ">=", valor: "15", referencia: "NBR 14683-1" },
-    { propriedade: "alongamento", criterio: ">=", valor: "500", referencia: "NBR 14683-1" },
-  ],
-  "ISO 13953": [],
-};
 
-// Requisito padrão da qualidade (editável e removível na tela)
-const REQUISITOS_PADRAO: Requisito[] = REQUISITOS_NORMA["NBR 15561"];
+function rotuloNorma(n: Norma): string {
+  const req = n.modelo_relatorio === "solda_topo" ? "solda de topo: força e dúctil/frágil"
+    : n.requisitos.map(r => `${r.propriedade === "tensao_max" ? "tensão" : r.propriedade === "alongamento" ? "alongamento" : "força"} ${r.criterio === "<=" ? "≤" : "≥"} ${r.valor}`).join(", ");
+  return `${n.codigo}${req ? ` (${req})` : ""}${n.origem === "usuario" ? ` · usuário rev. ${n.revisao}` : ""}`;
+}
+
+function mesmosRequisitos(a: Requisito[], b: Requisito[]): boolean {
+  const k = (rs: Requisito[]) => rs.map(r => {
+    const v = Number(String(r.valor).trim().replace(",", "."));
+    return `${r.propriedade}|${r.criterio}|${Number.isFinite(v) ? v : String(r.valor).trim()}`;
+  }).sort().join(";");
+  return k(a) === k(b);
+}
 
 const TITULO_TRACAO = "Relatório de Resistência ao Alongamento (Tração)";
 
@@ -245,14 +246,22 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
   // Norma define o modelo: NBR 15561 / NBR 14683-1 (requisitos de tensão e alongamento) ou
   // ISO 13953 (solda de topo: força máxima e tipo de falha dúctil/frágil escolhido pelo
   // operador para cada CP)
-  const [normaRelatorio, setNormaRelatorio] = useState<NormaRelatorio>("NBR 15561");
-  const iso13953 = resumido && normaRelatorio === "ISO 13953";
+  const { data: normasTracao } = useNormas("tracao");
+  const [normaRelatorio, setNormaRelatorio] = useState<string>(NORMA_PADRAO);
+  const normaSel = normasTracao?.find(n => n.codigo === normaRelatorio);
+  const iso13953 = resumido && (normaSel ? normaSel.modelo_relatorio === "solda_topo" : normaRelatorio.includes("13953"));
+  const requisitosAlterados = resumido && !iso13953 && !!normaSel && !mesmosRequisitos(requisitos, normaSel.requisitos);
   const [falhas, setFalhas] = useState<Record<string, string>>({});
-  function escolherNorma(n: NormaRelatorio) {
-    setNormaRelatorio(n);
-    if (n !== "ISO 13953") setRequisitos(REQUISITOS_NORMA[n].map(r => ({ ...r })));
-    setGraficos([n === "ISO 13953" ? "forca_deslocamento" : "tensao_alongamento"]);
-    setCondicoesState(c => ({ ...c, metodo_ensaio: n, norma_referencia: n }));
+  function escolherNorma(codigo: string, lista: Norma[] | undefined = normasTracao) {
+    const n = lista?.find(x => x.codigo === codigo);
+    setNormaRelatorio(codigo);
+    const solda = n ? n.modelo_relatorio === "solda_topo" : codigo.includes("13953");
+    if (n && !solda) setRequisitos(n.requisitos.map(r => ({ ...r })));
+    setGraficos([solda ? "forca_deslocamento" : "tensao_alongamento"]);
+    setCondicoesState(c => ({
+      ...c, metodo_ensaio: codigo, norma_referencia: codigo,
+      tipo_corpo_prova: n?.corpo_prova || c.tipo_corpo_prova,
+    }));
   }
   const [conclusaoManual, setConclusaoManual] = useState("");
   const [extras, setExtras] = useState({
@@ -280,7 +289,10 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
   // último relatório (empresa, assinaturas, equipamento). Só preenche o que veio.
   useEffect(() => {
     let cancel = false;
-    getCamposRelatorio(ensaioId, tipo).then((c) => {
+    Promise.all([
+      getCamposRelatorio(ensaioId, tipo),
+      tipo === "flexao" ? Promise.resolve([] as Norma[]) : getNormas("tracao").catch(() => [] as Norma[]),
+    ]).then(([c, normas]) => {
       if (cancel) return;
       const cheios = <T extends object>(o: Partial<T>) =>
         Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null)) as Partial<T>;
@@ -301,11 +313,16 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
       }
       if (c.requisitos?.length) setRequisitos(c.requisitos);
       // Volta com a norma do último relatório (ex.: quem ensaia sempre pela NBR 14683-1)
-      if (c.norma_relatorio && NORMAS.some(([k]) => k === c.norma_relatorio)) {
-        const n = c.norma_relatorio as NormaRelatorio;
-        setNormaRelatorio(n);
-        setGraficos([n === "ISO 13953" ? "forca_deslocamento" : "tensao_alongamento"]);
-        if (!c.requisitos?.length && n !== "ISO 13953") setRequisitos(REQUISITOS_NORMA[n].map(r => ({ ...r })));
+      // Norma do ensaio (quando tem requisitos) ou a do último relatório
+      const n = normas.find(x => x.codigo === c.norma_relatorio);
+      if (n) {
+        setNormaRelatorio(n.codigo);
+        const solda = n.modelo_relatorio === "solda_topo";
+        setGraficos([solda ? "forca_deslocamento" : "tensao_alongamento"]);
+        if (!solda) {
+          // Os requisitos cadastrados na norma valem sobre os do último relatório
+          setRequisitos(n.requisitos.map(r => ({ ...r })));
+        }
       }
       if (c.titulo) setTitulo(c.titulo);
       if (c.metodo_ensaio) setCondicoesState((x) => ({ ...x, metodo_ensaio: x.metodo_ensaio || c.metodo_ensaio }));
@@ -444,9 +461,15 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                 {resumido && (
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted">Norma do relatório</span>
-                    <select value={normaRelatorio} onChange={e => escolherNorma(e.target.value as NormaRelatorio)} className={INPUT_CLS}>
-                      {NORMAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    <select value={normaRelatorio} onChange={e => escolherNorma(e.target.value)} className={INPUT_CLS}>
+                      {normasTracao?.map(n => <option key={n.id ?? n.codigo} value={n.codigo}>{rotuloNorma(n)}</option>)}
+                      {!normaSel && <option value={normaRelatorio}>{normaRelatorio}</option>}
                     </select>
+                    {normaSel?.origem === "usuario" && (
+                      <span className="text-[11px] text-amber-200/80">
+                        Norma configurada pelo usuário (rev. {normaSel.revisao}): sai identificada no relatório.
+                      </span>
+                    )}
                   </label>
                 )}
                 {resumido && (
@@ -784,6 +807,12 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                   <span className="text-xs text-muted block">
                     Requisitos normativos (definidos pelo laboratório; já vêm preenchidos conforme a norma escolhida acima). Cada linha sai Aprovado/Reprovado comparando o menor valor dos CPs.
                   </span>
+                  {requisitosAlterados && (
+                    <span className="text-[11px] text-amber-300 block">
+                      Requisitos diferentes dos cadastrados na norma {normaRelatorio}: o relatório vai registrar que foram alterados.
+                      {" "}<button type="button" className="underline" onClick={() => setRequisitos(normaSel!.requisitos.map(r => ({ ...r })))}>Voltar aos da norma</button>
+                    </span>
+                  )}
                   {requisitos.map((r, i) => (
                     <div key={i} className="grid grid-cols-[1.3fr_0.7fr_0.8fr_1.4fr_auto] gap-2 items-center">
                       <select value={r.propriedade} onChange={e => setRequisito(i, "propriedade", e.target.value)} className={INPUT_CLS}>

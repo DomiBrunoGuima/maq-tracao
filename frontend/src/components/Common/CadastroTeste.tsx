@@ -115,7 +115,11 @@ export default function CadastroTeste({
             className={inputCls}
           >
             <option value="">— nenhuma —</option>
-            {normas?.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} · {n.material}</option>)}
+            {normas?.map((n) => (
+              <option key={n.id ?? n.codigo} value={n.codigo}>
+                {n.codigo}{n.material ? ` · ${n.material}` : ""}{n.origem === "usuario" ? " · usuário" : ""}
+              </option>
+            ))}
             {value.norma && !normaSel && <option value={value.norma}>{value.norma}</option>}
           </select>
         </div>
@@ -129,8 +133,17 @@ export default function CadastroTeste({
         <p className="flex items-start gap-1.5 text-[11px] text-muted">
           <BookOpen size={12} className="mt-0.5 flex-shrink-0 text-accent" />
           <span>
-            <span className="text-slate-300">{normaSel.titulo}</span> · CP {normaSel.corpo_prova}. {normaSel.observacao}{" "}
-            <span className="text-muted/60">Valores sugeridos; confira a edição vigente da norma.</span>
+            <span className="text-slate-300">{normaSel.titulo || normaSel.codigo}</span>
+            {normaSel.corpo_prova && <> · CP {normaSel.corpo_prova}</>}
+            {normaSel.num_cps ? <> · {normaSel.num_cps} CPs</> : null}. {normaSel.observacao}{" "}
+            {normaSel.origem === "usuario" ? (
+              <span className="text-amber-200/80">
+                Norma configurada pelo usuário (rev. {normaSel.revisao}, {normaSel.alterado_por_nome || normaSel.criado_por_nome}):
+                parâmetros definidos pelo laboratório.
+              </span>
+            ) : (
+              <span className="text-muted/60">Valores sugeridos; confira a edição vigente da norma.</span>
+            )}
           </span>
         </p>
       )}

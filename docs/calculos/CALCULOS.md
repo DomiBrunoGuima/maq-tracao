@@ -602,7 +602,18 @@ Na ASTM D790 a velocidade sai de R = 0,01·L² ÷ (6·d), com d = espessura:
 0,01 × 51,2² ÷ (6 × 3,2) = 1,37 ≈ 1,4 mm/min. Na NBR ISO 6892-1, L₀ = 5,65·√S₀,
 com S₀ = área da seção: S₀ = 50 mm² → L₀ = 5,65 × 7,07 = 40 mm.
 
-No código: `backend/normas.py`.
+As normas NBR 15561, NBR 14683-1 e ISO 13953 também são de fábrica e trazem só
+os requisitos de aprovação do relatório resumido (ver Manual, seção 14.6).
+
+**Normas configuradas pelo usuário.** O laboratório pode criar normas próprias
+na tela Normas, mas elas guardam só parâmetros (velocidade, L₀, dimensões,
+nº de CPs, resultados exibidos e requisitos). Nenhuma fórmula deste manual muda
+por causa de uma norma do usuário: as contas são as mesmas para todas as
+normas. A escolha dos parâmetros é responsabilidade do laboratório (Manual,
+seção 9.2), e o relatório identifica a norma como "configurada pelo usuário".
+
+No código: `backend/normas.py` (normas de fábrica) e tabela `normas` do banco
+(normas do usuário).
 
 # 10. PERGUNTAS DIFÍCEIS E ARMADILHAS
 

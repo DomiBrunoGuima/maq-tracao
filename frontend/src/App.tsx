@@ -9,13 +9,14 @@ import FlexaoView from "./components/Flexao/FlexaoView";
 import ClientesView from "./components/Cadastro/ClientesView";
 import RelatoriosView from "./components/Cadastro/RelatoriosView";
 import UsuariosView from "./components/Usuarios/UsuariosView";
+import NormasView from "./components/Normas/NormasView";
 import LoginScreen, { TrocaObrigatoria } from "./components/Auth/LoginScreen";
 import { useConfig } from "./hooks/useConfig";
 import { AuthContext, useAuth } from "./hooks/useAuth";
 import { EVENTO_SESSAO, getUsuarioLogado, logout } from "./api/client";
 import type { UsuarioLogado } from "./types";
 
-type View = "dashboard" | "comparison" | "config" | "control" | "flexao" | "clientes" | "relatorios" | "usuarios";
+type View = "dashboard" | "comparison" | "config" | "control" | "flexao" | "clientes" | "relatorios" | "usuarios" | "normas";
 
 /** Porta de entrada: sem sessão mostra o login; com senha provisória, a troca de senha. */
 export default function App() {
@@ -103,6 +104,7 @@ function AppPrincipal() {
         onViewClientes={() => { setClienteId(null); setView("clientes"); }}
         onViewRelatorios={() => setView("relatorios")}
         onViewUsuarios={() => setView("usuarios")}
+        onViewNormas={() => setView("normas")}
         onOpenCliente={(id) => { setClienteId(id); setView("clientes"); }}
         onOpenFlexao={(id) => { setFlexaoId(id); setView("flexao"); }}
         onSetCompare={(ids) => { setCompareIds(ids); setCompareModo("tracao"); setView("comparison"); }}
@@ -138,6 +140,7 @@ function AppPrincipal() {
           />
         )}
         {view === "usuarios" && usuario.gerencia_usuarios && <UsuariosView />}
+        {view === "normas" && <NormasView />}
         {view === "relatorios" && (
           <RelatoriosView onOpenEnsaio={handleSelectEnsaio}
             onOpenFlexao={(id) => { setFlexaoId(id); setView("flexao"); }} />

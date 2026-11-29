@@ -14,7 +14,7 @@ const inputCls =
   "w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm text-white " +
   "focus:outline-none focus:border-accent transition-colors placeholder:text-muted/40";
 
-const VAZIO: UsuarioIn = { login: "", nome: "", cargo: "", registro: "", email: "", ativo: true };
+const VAZIO: UsuarioIn = { login: "", nome: "", cargo: "", registro: "", email: "", ativo: true, configura_normas: false };
 
 const ACOES: Record<string, string> = {
   login: "Entrou no sistema",
@@ -35,6 +35,10 @@ const ACOES: Record<string, string> = {
   config_senha_errada: "Senha das Configurações errada",
   config_alterada: "Alterou as Configurações",
   config_senha_trocada: "Trocou a senha das Configurações",
+  norma_criada: "Criou norma",
+  norma_alterada: "Alterou norma",
+  norma_desativada: "Desativou norma",
+  norma_reativada: "Reativou norma",
 };
 
 function erroDe(err: any, padrao: string): string {
@@ -161,6 +165,7 @@ function ListaUsuarios() {
                   {!u.ativo ? <span className="text-muted">Desativado</span>
                     : u.trocar_senha ? <span className="text-amber-300">Senha provisória</span>
                     : <span className="text-emerald-300">Ativo</span>}
+                  {u.configura_normas && <span className="block text-[11px] text-accent">Configura normas</span>}
                 </td>
                 <td className="px-4 py-2.5">
                   <div className="flex justify-end gap-1">
@@ -273,6 +278,17 @@ function FormUsuario({ inicial, onFechar, onSalvo }: {
           <input type="email" value={f.email} className={inputCls} placeholder="opcional"
             onChange={(e) => set("email", e.target.value)} />
         </Campo>
+        <label className="flex items-start gap-2 text-sm text-slate-300">
+          <input type="checkbox" className="mt-0.5" checked={f.configura_normas}
+            onChange={(e) => set("configura_normas", e.target.checked)} />
+          <span>
+            Pode configurar normas
+            <span className="block text-[11px] text-muted">
+              Cria e edita as normas do laboratório (velocidade, corpo de prova, requisitos). Libere só para o
+              responsável técnico: os parâmetros escolhidos são responsabilidade do laboratório.
+            </span>
+          </span>
+        </label>
         {inicial && (
           <label className="flex items-center gap-2 text-sm text-slate-300">
             <input type="checkbox" checked={f.ativo} onChange={(e) => set("ativo", e.target.checked)} />

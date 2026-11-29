@@ -538,7 +538,53 @@ def _resultados_resumido(cps, linhas, req, fig_num, tab_num, kpis, tensao_max, a
 
 
 def _iso13953(req) -> bool:
+    """Modelo de solda de topo (dúctil/frágil): vem da norma escolhida (de fábrica
+    ou do usuário). Sem a norma resolvida, vale o código ISO 13953."""
+    modelo = getattr(req, "modelo_norma", "") or ""
+    if modelo:
+        return modelo == "solda_topo"
     return "13953" in (getattr(req, "norma_relatorio", "") or "")
+
+
+def _data_br(iso) -> str:
+    try:
+        return datetime.fromisoformat(str(iso)).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return ""
+
+
+def _texto_norma_usuario(info: dict) -> str:
+    """"Norma configurada pelo usuário — rev. 2, criada por X em dd/mm/aaaa ..." """
+    if (info or {}).get("origem") != "usuario":
+        return ""
+    partes = [f"rev. {info.get('revisao') or 1}"]
+    quem = info.get("criado_por_nome") or info.get("criado_por")
+    if quem:
+        partes.append(f"criada por {quem}" + (f" em {_data_br(info.get('criado_em'))}" if info.get("criado_em") else ""))
+    alt = info.get("alterado_por_nome") or info.get("alterado_por")
+    if (info.get("revisao") or 1) > 1 and alt:
+        partes.append(f"última alteração por {alt}" + (f" em {_data_br(info.get('alterado_em'))}" if info.get("alterado_em") else ""))
+    if info.get("ativa") is False:
+        partes.append("norma desativada depois")
+    return "Norma configurada pelo usuário — " + ", ".join(partes)
+
+
+def _nota_norma(req) -> str:
+    """Nota abaixo da conclusão: norma do usuário (parâmetros e requisitos são do
+    laboratório) e requisitos mudados na tela em relação aos da norma."""
+    info = getattr(req, "norma_info", None) or {}
+    notas = []
+    txt = _texto_norma_usuario(info)
+    if txt:
+        notas.append(f"{txt}. Os parâmetros e requisitos desta norma foram definidos pelo laboratório; "
+                     "os cálculos são os do sistema.")
+    if info.get("requisitos_alterados"):
+        notas.append(f"Os requisitos usados neste relatório foram alterados em relação aos cadastrados "
+                     f"na norma {info.get('codigo', '')}.")
+    if not notas:
+        return ""
+    return ('<p class="nota-norma" style="font-size:9pt;color:#444;margin:-10px 0 18px;font-style:italic">'
+            + "<br>".join(_esc(n) for n in notas) + "</p>")
 
 
 def _falha(req, ln: dict) -> str:
@@ -606,7 +652,9 @@ def _conclusao_resumida(linhas: list[dict], req, tab_num: int) -> str:
     n = len(linhas)
     requisitos = [r for r in (getattr(req, "requisitos", None) or [])
                   if r.propriedade in _PROPRIEDADES and _float_br(r.valor) is not None]
-    props = ["tensao_max", "alongamento"] + [r.propriedade for r in requisitos
+    base = [p for p in ((getattr(req, "norma_info", None) or {}).get("resultados") or [])
+            if p in _PROPRIEDADES] or ["tensao_max", "alongamento"]
+    props = base + [r.propriedade for r in requisitos
                                               if r.propriedade not in ("tensao_max", "alongamento")]
     props = list(dict.fromkeys(props))
     linhas_html = ""
@@ -901,6 +949,10 @@ def generate_html_report(ensaio, df: pd.DataFrame, kpis: dict, req,
         if norma_ref:
             rows.append(f'<tr><td style="font-weight:bold;background:#f0f0f0;border:1px solid #bbb;padding:5px 9px">Norma de Referência:</td>'
                         f'<td colspan="3" style="border:1px solid #bbb;padding:5px 9px">{_esc(norma_ref)}</td></tr>')
+        origem = _texto_norma_usuario(getattr(req, "norma_info", None) or {})
+        if origem:
+            rows.append(f'<tr><td style="font-weight:bold;background:#f0f0f0;border:1px solid #bbb;padding:5px 9px">Origem da Norma:</td>'
+                        f'<td colspan="3" style="border:1px solid #bbb;padding:5px 9px">{_esc(origem)}</td></tr>')
         body_parts.append(f'<table style="width:100%;margin-bottom:16px">{"".join(rows)}</table>')
 
     # Valores "oficiais" usados tanto em Resultados quanto na Conclusão:
@@ -1110,6 +1162,7 @@ def generate_html_report(ensaio, df: pd.DataFrame, kpis: dict, req,
         tab_num += 1
         if resumido:
             body_parts.append(_conclusao_resumida(linhas_cp, req, tab_num))
+            body_parts.append(_nota_norma(req))
             resumo = []
         elif flexao:
             resumo = [

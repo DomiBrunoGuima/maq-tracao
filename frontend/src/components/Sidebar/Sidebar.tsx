@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowDownToLine,
   ArrowUpFromLine,
+  BookOpen,
   ChevronRight,
   FileText,
   GitCompare,
@@ -54,6 +55,7 @@ interface Props {
   onViewClientes: () => void;
   onViewRelatorios: () => void;
   onViewUsuarios: () => void;
+  onViewNormas: () => void;
   onOpenCliente: (id: number) => void;
   onOpenFlexao: (id: number) => void;
   onSetCompare: (ids: number[]) => void;
@@ -75,6 +77,7 @@ export default function Sidebar({
   onViewClientes,
   onViewRelatorios,
   onViewUsuarios,
+  onViewNormas,
   onOpenCliente,
   onOpenFlexao,
   onSetCompare,
@@ -311,6 +314,7 @@ export default function Sidebar({
       <div className="p-3 border-t border-border space-y-1">
         <NavButton ativo={currentView === "clientes"} onClick={onViewClientes} icon={<Users size={15} />} label="Clientes" />
         <NavButton ativo={currentView === "relatorios"} onClick={onViewRelatorios} icon={<FileText size={15} />} label="Relatórios" />
+        <NavButton ativo={currentView === "normas"} onClick={onViewNormas} icon={<BookOpen size={15} />} label="Normas" />
         {usuario.configura && (
           <NavButton ativo={currentView === "config"} onClick={onViewConfig} icon={<Settings size={15} />} label="Configurações" />
         )}

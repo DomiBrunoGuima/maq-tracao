@@ -139,6 +139,9 @@ class UsuarioDB(Base):
     created_at   = Column(DateTime, default=datetime.utcnow)
     updated_at   = Column(DateTime, default=datetime.utcnow)
     ultimo_login = Column(DateTime, nullable=True)
+    # Pode criar/editar as normas do usuário (liberado pelo acesso mestre). O
+    # desenvolvedor sempre pode; o mestre só gerencia usuários.
+    configura_normas = Column(Boolean, default=False)
 
 
 class SessaoDB(Base):
@@ -150,6 +153,41 @@ class SessaoDB(Base):
     criada_em  = Column(DateTime, default=datetime.utcnow)
     ultimo_uso = Column(DateTime, default=datetime.utcnow)
     ip         = Column(String, default="")
+
+
+class NormaDB(Base):
+    """Norma configurada pelo usuário (laboratório). As normas de fábrica ficam no
+    código (backend/normas.py) e não podem ser alteradas. Aqui só ficam parâmetros:
+    os cálculos são sempre os do sistema. Excluir só desativa (ativa=False), para os
+    relatórios antigos continuarem apontando para a norma que usaram."""
+    __tablename__ = "normas"
+
+    id                     = Column(Integer, primary_key=True, index=True)
+    codigo                 = Column(String, index=True, nullable=False)
+    titulo                 = Column(String, default="")
+    tipo                   = Column(String, default="tracao")   # "tracao" ou "flexao"
+    material               = Column(String, default="")
+    corpo_prova            = Column(String, default="")
+    velocidade_mm_min      = Column(Float, nullable=True)
+    comprimento_inicial_mm = Column(Float, nullable=True)
+    distancia_garras_mm    = Column(Float, nullable=True)
+    span_mm                = Column(Float, nullable=True)
+    largura_mm             = Column(Float, nullable=True)
+    espessura_mm           = Column(Float, nullable=True)
+    num_cps                = Column(Integer, nullable=True)
+    modelo_relatorio       = Column(String, default="padrao")   # "padrao" ou "solda_topo"
+    resultados_json        = Column(Text, default="")           # ["tensao_max", "alongamento", ...]
+    requisitos_json        = Column(Text, default="")           # [{propriedade, criterio, valor, referencia}]
+    observacao             = Column(Text, default="")
+    base                   = Column(String, default="")         # norma de fábrica de onde foi copiada
+    revisao                = Column(Integer, default=1)
+    ativa                  = Column(Boolean, default=True)
+    criado_por             = Column(String, default="")         # login
+    criado_por_nome        = Column(String, default="")
+    criado_em              = Column(DateTime, default=datetime.utcnow)
+    alterado_por           = Column(String, default="")
+    alterado_por_nome      = Column(String, default="")
+    alterado_em            = Column(DateTime, default=datetime.utcnow)
 
 
 class AuditoriaDB(Base):

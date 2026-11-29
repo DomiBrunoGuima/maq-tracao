@@ -38,6 +38,7 @@ from .database import (
     ClienteDB,
     EnsaioDB,
     EnsaioFlexaoDB,
+    NormaDB,
     ParametrosIHMDB,
     RelatorioDB,
     SessionLocal,
@@ -77,7 +78,8 @@ from .modbus_client import (
 )
 from .simulator import SIM, SimController, SimReader, sim_capture
 from .sobrecarga import MonitorSobrecarga
-from .normas import listar_normas
+from . import normas as _normas
+from .normas import buscar_norma, listar_normas
 from .parser import parse_csv, parametros_da_planilha
 from .qualidade import avaliar_qualidade, avaliar_qualidade_flexao, resumo_status
 from .report import generate_html_report
@@ -426,6 +428,13 @@ def exigir_desenvolvedor(request: Request) -> None:
                             detail="Só o acesso desenvolvedor (AUTOMATIC) pode alterar as configurações.")
 
 
+def exigir_normas(request: Request) -> None:
+    """Criar/editar normas do usuário: desenvolvedor ou usuário liberado pelo mestre."""
+    if not usuario_atual(request).configura_normas:
+        raise HTTPException(status_code=403,
+                            detail="Seu acesso não pode configurar normas. Peça ao acesso mestre para liberar.")
+
+
 def _utcnow():
     return _datetime.utcnow()
 
@@ -699,6 +708,14 @@ def generate_report(req: ReportRequest, request: Request, db: Session = Depends(
     ihm_params = _load_ihm_params_for(r.filename, db)
     kpis = calculate_kpis(df, ihm_params=ihm_params)
     kpis["ensaio_id"] = r.id
+    # A norma (de fábrica ou do usuário) é resolvida aqui, no servidor: o que vier
+    # do navegador nesses campos é ignorado.
+    if req.modelo == "resumido":
+        req.norma_info = _info_norma(db, req.norma_relatorio, req.requisitos)
+        req.modelo_norma = req.norma_info.get("modelo_relatorio", "")
+    else:
+        req.norma_info = _info_norma(db, r.norma or "")
+        req.modelo_norma = ""
 
     comparacao_series = None
     if req.modelo == "resumido":
@@ -742,6 +759,8 @@ def _generate_report_flexao(req: ReportRequest, db: Session, request: Request,
         raise HTTPException(status_code=404, detail="Ensaio de flexão não encontrado")
     df = _df_flexao(r)
     kpis = calculate_kpis_flexao(df, geom=_flexao_geom(r))
+    req.norma_info = _info_norma(db, r.norma or "")
+    req.modelo_norma = ""
 
     comparacao_series = None
     if req.include_comparativo and req.comparacao_ids:
@@ -815,7 +834,7 @@ def campos_relatorio(id: int, db: Session = Depends(get_db)):
         "norma_referencia": r.norma or "",
         "num_corpos_prova": "1",
     }
-    norma = next((n for n in listar_normas() if n["codigo"] == (r.norma or "")), None)
+    norma = buscar_norma(r.norma or "", db)
     if norma:
         condicoes["tipo_corpo_prova"] = norma.get("corpo_prova") or ""
         if norma.get("distancia_garras_mm"):
@@ -885,9 +904,32 @@ def _campos_comuns_relatorio(db: Session, r, condicoes: dict) -> dict:
         "titulo": (anterior.get("titulo") or "")
                   if anterior.get("tipo", "tracao") == ("flexao" if isinstance(r, EnsaioFlexaoDB) else "tracao") else "",
         "metodo_ensaio": (anterior.get("condicoes") or {}).get("metodo_ensaio", ""),
-        "norma_relatorio": anterior.get("norma_relatorio", ""),
+        "norma_relatorio": _norma_relatorio_sugerida(db, r, anterior),
         "equipamentos": (anterior.get("condicoes") or {}).get("equipamentos", ""),
     }
+
+
+def _norma_relatorio_sugerida(db: Session, r, anterior: dict) -> str:
+    """Norma do relatório resumido: a do ensaio, quando ela traz requisitos ou o
+    modelo de solda de topo; senão a do último relatório."""
+    n = buscar_norma(getattr(r, "norma", "") or "", db)
+    if n and n["tipo"] == "tracao" and (n["requisitos"] or n["modelo_relatorio"] != "padrao"):
+        return n["codigo"]
+    return anterior.get("norma_relatorio", "")
+
+
+def _info_norma(db: Session, codigo: str, requisitos=None) -> dict:
+    """Dados da norma que vão para o relatório: origem (fábrica/usuário), revisão,
+    quem criou/alterou e se os requisitos foram mudados na tela do relatório."""
+    n = buscar_norma(codigo or "", db)
+    if not n:
+        return {}
+    info = {k: n[k] for k in ("codigo", "origem", "revisao", "criado_por_nome", "criado_por",
+                              "criado_em", "alterado_por_nome", "alterado_por", "alterado_em",
+                              "modelo_relatorio", "ativa", "resultados")}
+    if requisitos is not None and n["modelo_relatorio"] == "padrao":
+        info["requisitos_alterados"] = not _normas.requisitos_iguais(requisitos, n["requisitos"])
+    return info
 
 
 # ---------------------------------------------------------------------------
@@ -1117,8 +1159,211 @@ def backup_agora():
 
 
 @app.get("/api/normas")
-def get_normas(tipo: str | None = None):
-    return listar_normas(tipo)
+def get_normas(tipo: str | None = None, incluir_inativas: bool = False, db: Session = Depends(get_db)):
+    return listar_normas(tipo, db=db, incluir_inativas=incluir_inativas)
+
+
+class _RequisitoNormaIn(BaseModel):
+    propriedade: str
+    criterio: str = ">="
+    valor: str
+    referencia: str = ""
+
+
+class _NormaIn(BaseModel):
+    """Norma do usuário: só parâmetros. Os cálculos são sempre os do sistema."""
+    codigo: str
+    titulo: str = ""
+    tipo: str = "tracao"
+    material: str = ""
+    corpo_prova: str = ""
+    velocidade_mm_min: float | None = None
+    comprimento_inicial_mm: float | None = None
+    distancia_garras_mm: float | None = None
+    span_mm: float | None = None
+    largura_mm: float | None = None
+    espessura_mm: float | None = None
+    num_cps: int | None = None
+    modelo_relatorio: str = "padrao"
+    resultados: list[str] = []
+    requisitos: list[_RequisitoNormaIn] = []
+    observacao: str = ""
+    base: str = ""
+
+
+_LIMITES_NORMA = {  # (mínimo exclusivo, máximo) aceitos em cada parâmetro
+    "velocidade_mm_min": (0, 2000), "comprimento_inicial_mm": (0, 2000),
+    "distancia_garras_mm": (0, 2000), "span_mm": (0, 2000),
+    "largura_mm": (0, 1000), "espessura_mm": (0, 500),
+}
+_ROTULO_NORMA = {
+    "codigo": "código", "titulo": "título", "tipo": "tipo", "material": "material",
+    "corpo_prova": "corpo de prova", "velocidade_mm_min": "velocidade (mm/min)",
+    "comprimento_inicial_mm": "L₀ (mm)", "distancia_garras_mm": "distância entre garras (mm)",
+    "span_mm": "vão (mm)", "largura_mm": "largura (mm)", "espessura_mm": "espessura (mm)",
+    "num_cps": "nº de CPs", "modelo_relatorio": "modelo do relatório", "resultados": "resultados",
+    "requisitos": "requisitos", "observacao": "observação",
+}
+
+
+def _valida_norma(body: _NormaIn, db: Session, id_atual: int | None = None) -> dict:
+    codigo = " ".join(body.codigo.split())
+    if not codigo:
+        raise HTTPException(status_code=422, detail="Informe o código da norma (ex.: ISO 527-2 – Lab).")
+    if len(codigo) > 60:
+        raise HTTPException(status_code=422, detail="Código da norma: no máximo 60 caracteres.")
+    chave = _normas._chave(codigo)
+    if chave in _normas.codigos_fabrica():
+        raise HTTPException(status_code=409, detail=(
+            f"'{codigo}' é uma norma de fábrica e não pode ser substituída. "
+            "Use outro código (ex.: acrescente o nome do laboratório ou do produto)."))
+    for o in db.query(NormaDB).filter(NormaDB.ativa == True).all():  # noqa: E712
+        if o.id != id_atual and _normas._chave(o.codigo) == chave:
+            raise HTTPException(status_code=409, detail=f"Já existe uma norma com o código '{codigo}'.")
+    if body.tipo not in ("tracao", "flexao"):
+        raise HTTPException(status_code=422, detail="Tipo da norma: tração ou flexão.")
+    if body.modelo_relatorio not in _normas.MODELOS_RELATORIO:
+        raise HTTPException(status_code=422, detail="Modelo de relatório inválido.")
+    d = {"codigo": codigo, "titulo": body.titulo.strip()[:200], "tipo": body.tipo,
+         "material": body.material.strip()[:80], "corpo_prova": body.corpo_prova.strip()[:120],
+         "observacao": body.observacao.strip()[:2000], "base": body.base.strip()[:60]}
+    for campo, (lo, hi) in _LIMITES_NORMA.items():
+        v = getattr(body, campo)
+        if v is not None and not (lo < v <= hi):
+            raise HTTPException(status_code=422,
+                                detail=f"{_ROTULO_NORMA[campo].capitalize()}: valor fora da faixa (maior que {lo} e até {hi}).")
+        d[campo] = v
+    if body.num_cps is not None and not (1 <= body.num_cps <= 100):
+        raise HTTPException(status_code=422, detail="Nº de CPs: de 1 a 100.")
+    d["num_cps"] = body.num_cps
+    if body.tipo == "flexao":
+        # O relatório de flexão não tem requisitos nem modelos: a norma só preenche o setup.
+        d.update(modelo_relatorio="padrao", resultados=[], requisitos=[])
+        return d
+    for c in ("span_mm", "largura_mm", "espessura_mm"):
+        d[c] = None
+    d["modelo_relatorio"] = body.modelo_relatorio
+    resultados = [x for x in dict.fromkeys(body.resultados) if x in _normas.RESULTADOS]
+    if len(resultados) != len(set(body.resultados)):
+        raise HTTPException(status_code=422, detail="Resultado desconhecido na lista de resultados.")
+    requisitos = []
+    if body.modelo_relatorio == "padrao":
+        if not resultados:
+            raise HTTPException(status_code=422, detail="Escolha ao menos um resultado para o relatório.")
+        if len(body.requisitos) > 10:
+            raise HTTPException(status_code=422, detail="No máximo 10 requisitos por norma.")
+        for r in body.requisitos:
+            if r.propriedade not in _normas.RESULTADOS:
+                raise HTTPException(status_code=422, detail=f"Requisito com propriedade desconhecida: {r.propriedade}.")
+            if r.criterio not in (">=", "<="):
+                raise HTTPException(status_code=422, detail="Critério do requisito: ≥ ou ≤.")
+            try:
+                float(r.valor.strip().replace(",", "."))
+            except ValueError:
+                raise HTTPException(status_code=422,
+                                    detail=f"Requisito de {_normas.RESULTADOS[r.propriedade][0].lower()}: valor numérico inválido.")
+            requisitos.append({"propriedade": r.propriedade, "criterio": r.criterio,
+                               "valor": r.valor.strip(), "referencia": (r.referencia.strip() or codigo)[:120]})
+            if r.propriedade not in resultados:
+                resultados.append(r.propriedade)  # todo requisito aparece no relatório
+    else:
+        resultados = ["forca_max"]
+    d["resultados"], d["requisitos"] = resultados, requisitos
+    return d
+
+
+def _aplica_norma(rec: NormaDB, d: dict) -> None:
+    for k, v in d.items():
+        if k == "resultados":
+            rec.resultados_json = json.dumps(v, ensure_ascii=False)
+        elif k == "requisitos":
+            rec.requisitos_json = json.dumps(v, ensure_ascii=False)
+        else:
+            setattr(rec, k, v)
+
+
+def _fmt_norma(campo: str, v) -> str:
+    if v in (None, "", []):
+        return "—"
+    if campo == "requisitos":
+        return "; ".join(f"{_normas.RESULTADOS.get(r['propriedade'], (r['propriedade'],))[0]} "
+                         f"{'≤' if r['criterio'] == '<=' else '≥'} {r['valor']}" for r in v)
+    if campo == "resultados":
+        return ", ".join(_normas.RESULTADOS.get(x, (x,))[0] for x in v)
+    if isinstance(v, float):
+        return f"{v:g}".replace(".", ",")
+    return str(v)
+
+
+@app.post("/api/normas", status_code=201, dependencies=[Depends(exigir_normas)])
+def criar_norma(body: _NormaIn, request: Request, db: Session = Depends(get_db)):
+    d = _valida_norma(body, db)
+    u = usuario_atual(request)
+    agora = _utcnow()
+    rec = NormaDB(revisao=1, ativa=True, criado_por=u.login, criado_por_nome=u.nome, criado_em=agora,
+                  alterado_por=u.login, alterado_por_nome=u.nome, alterado_em=agora)
+    _aplica_norma(rec, d)
+    db.add(rec)
+    db.commit()
+    resumo = ", ".join(f"{_ROTULO_NORMA[k]}: {_fmt_norma(k, d[k])}" for k in _ROTULO_NORMA
+                       if k in d and k not in ("codigo", "titulo", "observacao") and d[k] not in (None, "", []))
+    _auditar(request, db, "norma_criada",
+             (f"Norma #{rec.id} {rec.codigo} rev. 1"
+              + (f" (cópia de {d['base']})" if d.get("base") else "") + f" — {resumo}")[:1500])
+    return _normas.norma_usuario_out(rec)
+
+
+@app.put("/api/normas/{id}", dependencies=[Depends(exigir_normas)])
+def editar_norma(id: int, body: _NormaIn, request: Request, db: Session = Depends(get_db)):
+    rec = db.query(NormaDB).filter(NormaDB.id == id).first()
+    if not rec or not rec.ativa:
+        raise HTTPException(status_code=404, detail="Norma não encontrada (as de fábrica não podem ser editadas).")
+    d = _valida_norma(body, db, id_atual=id)
+    antes = _normas.norma_usuario_out(rec)
+    mudou = [k for k in _ROTULO_NORMA if k in d and antes.get(k) != d[k]]
+    if not mudou:
+        return antes
+    u = usuario_atual(request)
+    _aplica_norma(rec, d)
+    rec.revisao = (rec.revisao or 1) + 1
+    rec.alterado_por, rec.alterado_por_nome, rec.alterado_em = u.login, u.nome, _utcnow()
+    db.commit()
+    detalhe = "; ".join(f"{_ROTULO_NORMA[k]}: {_fmt_norma(k, antes.get(k))} → {_fmt_norma(k, d[k])}" for k in mudou)
+    _auditar(request, db, "norma_alterada", f"Norma #{rec.id} {rec.codigo} rev. {rec.revisao} — {detalhe}"[:1500])
+    return _normas.norma_usuario_out(rec)
+
+
+@app.delete("/api/normas/{id}", status_code=204, dependencies=[Depends(exigir_normas)])
+def desativar_norma(id: int, request: Request, db: Session = Depends(get_db)):
+    """Não apaga: desativa (some das listas, mas os ensaios e relatórios antigos
+    continuam identificando a norma e a revisão usadas)."""
+    rec = db.query(NormaDB).filter(NormaDB.id == id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Norma não encontrada (as de fábrica não podem ser excluídas).")
+    if rec.ativa:
+        u = usuario_atual(request)
+        rec.ativa = False
+        rec.alterado_por, rec.alterado_por_nome, rec.alterado_em = u.login, u.nome, _utcnow()
+        db.commit()
+        _auditar(request, db, "norma_desativada", f"Norma #{rec.id} {rec.codigo} rev. {rec.revisao}")
+    return Response(status_code=204)
+
+
+@app.post("/api/normas/{id}/reativar", dependencies=[Depends(exigir_normas)])
+def reativar_norma(id: int, request: Request, db: Session = Depends(get_db)):
+    rec = db.query(NormaDB).filter(NormaDB.id == id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Norma não encontrada.")
+    if not rec.ativa:
+        chave = _normas._chave(rec.codigo)
+        if any(_normas._chave(o.codigo) == chave for o in db.query(NormaDB).filter(NormaDB.ativa == True).all()):  # noqa: E712
+            raise HTTPException(status_code=409, detail=f"Já existe uma norma ativa com o código '{rec.codigo}'.")
+        u = usuario_atual(request)
+        rec.ativa = True
+        rec.alterado_por, rec.alterado_por_nome, rec.alterado_em = u.login, u.nome, _utcnow()
+        db.commit()
+        _auditar(request, db, "norma_reativada", f"Norma #{rec.id} {rec.codigo} rev. {rec.revisao}")
+    return _normas.norma_usuario_out(rec)
 
 
 # A antiga "senha das Configurações" (senha_config) não vale mais: quem abre as
@@ -2169,6 +2414,7 @@ class _UsuarioIn(BaseModel):
     registro: str = ""
     email: str = ""
     ativo: bool = True
+    configura_normas: bool = False   # pode criar/editar as normas do usuário
 
 
 class _NovaSenhaIn(BaseModel):
@@ -2181,7 +2427,8 @@ def _usuario_out(u: UsuarioDB) -> dict:
     return {
         "id": u.id, "login": u.login, "nome": u.nome, "cargo": u.cargo or "",
         "registro": u.registro or "", "email": u.email or "", "ativo": bool(u.ativo),
-        "trocar_senha": bool(u.trocar_senha), "created_at": u.created_at,
+        "trocar_senha": bool(u.trocar_senha), "configura_normas": bool(u.configura_normas),
+        "created_at": u.created_at,
         "ultimo_login": u.ultimo_login,
     }
 
@@ -2278,10 +2525,11 @@ def criar_usuario(body: _UsuarioIn, request: Request, db: Session = Depends(get_
     senha = usuarios.gerar_senha()
     u = UsuarioDB(login=login, nome=nome, cargo=body.cargo.strip(), registro=body.registro.strip(),
                   email=body.email.strip(), ativo=body.ativo, senha_hash=usuarios.hash_senha(senha),
-                  trocar_senha=False)
+                  trocar_senha=False, configura_normas=body.configura_normas)
     db.add(u)
     db.commit()
-    _auditar(request, db, "usuario_criado", f"{login} — {nome}")
+    _auditar(request, db, "usuario_criado",
+             f"{login} — {nome}" + (" (pode configurar normas)" if body.configura_normas else ""))
     # A senha gerada só aparece agora; no banco fica só o hash.
     return {"usuario": _usuario_out(u), "senha": senha}
 
@@ -2298,12 +2546,15 @@ def editar_usuario(id: int, body: _UsuarioIn, request: Request, db: Session = De
     u.login, u.nome = login, nome
     u.cargo, u.registro, u.email = body.cargo.strip(), body.registro.strip(), body.email.strip()
     u.ativo = body.ativo
+    u.configura_normas = body.configura_normas
     u.updated_at = _utcnow()
     db.commit()
     if not u.ativo:
         usuarios.encerrar_sessoes_do_usuario(db, u.id)
     depois = _usuario_out(u)
     mudou = [k for k in ("login", "nome", "cargo", "registro", "email", "ativo") if antes[k] != depois[k]]
+    if antes["configura_normas"] != depois["configura_normas"]:
+        mudou.append("pode configurar normas" if depois["configura_normas"] else "não pode mais configurar normas")
     _auditar(request, db, "usuario_editado", f"{login}: {', '.join(mudou) or 'sem mudanças'}")
     return depois
 

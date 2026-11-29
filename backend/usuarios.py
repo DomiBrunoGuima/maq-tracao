@@ -65,6 +65,7 @@ class Usuario:
     mestre: bool = False
     desenvolvedor: bool = False
     trocar_senha: bool = False
+    pode_normas: bool = False          # liberado pelo mestre no cadastro do usuário
 
     @property
     def fixo(self) -> bool:
@@ -80,12 +81,19 @@ class Usuario:
         """Abre as Configurações: registradores, CLP, modo da máquina (tração / flexão)."""
         return self.desenvolvedor
 
+    @property
+    def configura_normas(self) -> bool:
+        """Cria e edita as normas do usuário. O mestre só gerencia usuários (libera a
+        permissão para o responsável técnico), não edita normas."""
+        return self.desenvolvedor or self.pode_normas
+
     def publico(self) -> dict:
         return {
             "id": self.id, "login": self.login, "nome": self.nome, "cargo": self.cargo,
             "registro": self.registro, "email": self.email, "mestre": self.mestre,
             "desenvolvedor": self.desenvolvedor, "gerencia_usuarios": self.gerencia_usuarios,
-            "configura": self.configura, "trocar_senha": self.trocar_senha,
+            "configura": self.configura, "configura_normas": self.configura_normas,
+            "trocar_senha": self.trocar_senha,
         }
 
 
@@ -96,7 +104,8 @@ DESENVOLVEDOR = Usuario(id=DESENVOLVEDOR_ID, login=DESENVOLVEDOR_LOGIN, nome=DES
 
 def _de_db(u: UsuarioDB) -> Usuario:
     return Usuario(id=u.id, login=u.login, nome=u.nome, cargo=u.cargo or "", registro=u.registro or "",
-                   email=u.email or "", trocar_senha=bool(u.trocar_senha))
+                   email=u.email or "", trocar_senha=bool(u.trocar_senha),
+                   pode_normas=bool(u.configura_normas))
 
 
 # ── Senhas ────────────────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ para o técnico que instala e configura.
 6. [Alerta de sobrecarga e parada automática](#6-alerta-de-sobrecarga-e-parada-automática)
 7. [Comparação de ensaios](#7-comparação-de-ensaios)
 8. [Clientes, busca e dados do teste](#8-clientes-busca-e-dados-do-teste)
-9. [Relatórios](#9-relatórios)
+9. [Relatórios](#9-relatórios) (inclui [Normas](#91-normas-de-fábrica-e-do-laboratório) e o [termo de responsabilidade](#92-termo-de-responsabilidade-sobre-normas))
 10. [Instalação](#10-instalação)
 11. [Configurações](#11-configurações)
 12. [Backup e restauração](#12-backup-e-restauração)
@@ -411,6 +411,90 @@ com número, cliente, data e quem emitiu, e pode ser aberta, baixada ou apagada 
 direita. A assinatura é feita no papel ou no PDF; o sistema ainda não tem
 assinatura eletrônica.
 
+**Norma do relatório (modelo resumido).** No modelo resumido, o campo **Norma do
+relatório** lista as normas de tração da tela **Normas** (de fábrica e do
+laboratório). Ao escolher uma norma, os requisitos de aprovação já vêm
+preenchidos com os cadastrados nela, e o modelo muda sozinho para solda de topo
+(dúctil/frágil) quando a norma é desse tipo. Os requisitos continuam editáveis
+no relatório, mas, se forem diferentes dos da norma, o relatório sai com a nota
+"Os requisitos usados neste relatório foram alterados em relação aos
+cadastrados na norma". O botão **Voltar aos da norma** desfaz a mudança.
+
+### 9.1 Normas de fábrica e do laboratório
+
+O item **Normas**, no menu inferior, mostra todas as normas do sistema. Escolher
+uma norma no Controle preenche velocidade, L₀ (ou vão, largura e espessura na
+flexão); no relatório, preenche corpo de prova, resultados e requisitos.
+
+- **Normas de fábrica** (cadeado): vêm com o sistema, validadas pela AUTOMATIC
+  (lista em [14.6](#146-normas-cadastradas)). Ninguém edita nem apaga. Para
+  usar outros valores, clique em **Duplicar** e crie uma norma do laboratório a
+  partir dela.
+- **Normas do laboratório** (origem "Usuário"): criadas no próprio sistema por
+  quem tem a permissão **Pode configurar normas** (ver [11.6](#116-usuários-e-acessos-mestre-e-desenvolvedor)).
+  Quem não tem a permissão só consulta.
+
+**Criando uma norma.** Clique em **Nova norma** (ou **Duplicar** numa
+existente) e preencha:
+
+| Campo | O que é |
+|---|---|
+| Código | Nome curto e único, ex.: `ISO 527-2 – PP Cliente X`. Não pode repetir o código de uma norma de fábrica. |
+| Tipo de ensaio | Tração ou flexão (não muda depois de criada). |
+| Título, material, corpo de prova | Texto que aparece no Controle e no relatório. |
+| Velocidade, L₀, distância entre garras | Tração: valores que o Controle preenche ao escolher a norma. |
+| Velocidade, vão, largura, espessura | Flexão: valores que o Controle preenche ao escolher a norma. |
+| Nº de CPs | Quantidade de corpos de prova pedida pela norma (informativo). |
+| Modelo do relatório | **Padrão** (resultados por CP, requisitos e aprovado/reprovado) ou **Solda de topo** (força máxima e falha dúctil/frágil por CP, aprovado se todos dúcteis). Só tração. |
+| Resultados que aparecem | Força máxima, tensão máxima e/ou alongamento final na tabela de conclusão. Todo resultado com requisito entra sozinho. |
+| Requisitos de aprovação | Resultado, mínimo (≥) ou máximo (≤), valor e cláusula. Cada um sai Aprovado/Reprovado comparando o pior CP do lote. |
+| Observação | Edição da norma, cláusulas, particularidades. |
+
+O que o laboratório **não** configura: as fórmulas. Tensão, alongamento,
+deformação, módulo, escoamento e força máxima são sempre calculados pelo
+sistema, do jeito descrito no Manual de Cálculos. A norma só escolhe parâmetros
+e quais resultados aparecem.
+
+**Revisões e histórico.** Cada vez que uma norma do laboratório é salva com
+alguma mudança, ela ganha uma nova revisão (rev. 1, rev. 2…). O registro de
+atividades guarda quem criou, quem alterou, quando e o que mudou (ex.:
+"velocidade (mm/min): 50 → 5"). **Excluir** só desativa: a norma some das
+listas, mas os ensaios e relatórios que a usaram continuam identificando a
+norma e a revisão. Marque **Mostrar desativadas** para ver e reativar.
+
+**No relatório.** Quando a norma é do laboratório, o relatório sai com a linha
+"Origem da Norma: Norma configurada pelo usuário — rev. N, criada por Fulano em
+dd/mm/aaaa" nas condições do ensaio e, abaixo da conclusão, a nota "Os
+parâmetros e requisitos desta norma foram definidos pelo laboratório; os
+cálculos são os do sistema."
+
+### 9.2 Termo de responsabilidade sobre normas
+
+> O sistema garante que os cálculos (tensão, alongamento, deformação, módulo,
+> escoamento, força máxima e demais resultados) seguem as fórmulas descritas no
+> Manual de Cálculos e foram validados pela AUTOMATIC. As normas de fábrica vêm
+> com parâmetros de partida usuais e devem ser conferidas com a edição vigente
+> da norma e o material ensaiado.
+>
+> Nas normas configuradas pelo usuário, a escolha dos parâmetros (velocidade,
+> dimensões e tipo do corpo de prova, número de corpos de prova, resultados
+> exibidos e requisitos de aprovação) e a sua conformidade com a norma técnica
+> correspondente são de responsabilidade do laboratório que as configurou. Cabe
+> ao laboratório validar o método antes de usá-lo em relatórios, como pede a
+> ABNT NBR ISO/IEC 17025 (seção 7.2). A AUTOMATIC não responde por resultados
+> ou conclusões de aprovação decorrentes de parâmetros ou requisitos definidos
+> pelo usuário.
+>
+> Para garantir a rastreabilidade, toda norma do usuário fica registrada com
+> autor, data e revisão, cada alteração fica no registro de atividades, e o
+> relatório identifica a norma como "configurada pelo usuário".
+
+Recomendações: libere a permissão **Pode configurar normas** só para o
+responsável técnico do laboratório; antes de usar uma norma nova em relatório
+para cliente, faça um ensaio de verificação e confira os resultados com a
+norma; quando a norma técnica mudar de edição, crie uma nova revisão e anote a
+edição em **Observação**.
+
 ---
 
 ## 10. Instalação
@@ -555,9 +639,10 @@ criados na tela:
 
 | Acesso | Quem usa | Pode |
 |---|---|---|
-| `mestre` | Cliente (responsável pela máquina) | Criar e gerenciar usuários e ver o registro de atividades. Opera a máquina e gera relatórios como os demais. **Não** abre as Configurações. |
-| `desenvolvedor` | AUTOMATIC | Tudo: Configurações, registradores, CLP/IHM, backup e o **modo vendido** (só tração ou tração + flexão), além de gerenciar usuários. |
-| Usuários criados | Operadores | Operar a máquina, cadastros, relatórios, trocar a própria senha. |
+| `mestre` | Cliente (responsável pela máquina) | Criar e gerenciar usuários, liberar quem configura normas e ver o registro de atividades. Opera a máquina e gera relatórios como os demais. **Não** abre as Configurações e **não** edita normas. |
+| `desenvolvedor` | AUTOMATIC | Tudo: Configurações, registradores, CLP/IHM, backup, normas e o **modo vendido** (só tração ou tração + flexão), além de gerenciar usuários. |
+| Usuários criados | Operadores | Operar a máquina, cadastros, relatórios, consultar normas, trocar a própria senha. |
+| Usuários com **Pode configurar normas** | Responsável técnico | Tudo dos usuários, mais criar, editar e desativar as normas do laboratório (ver [9.1](#91-normas-de-fábrica-e-do-laboratório)). |
 
 O modo vendido fica em **Configurações → Geral → Máquina com flexão**. Como só
 o desenvolvedor abre essa tela, o cliente não consegue fazer aparecer a flexão
@@ -586,11 +671,13 @@ não use o mestre para operar a máquina no dia a dia.
 Só o mestre e o desenvolvedor veem o item **Usuários e acessos** no menu inferior. Nessa tela:
 
 - **Novo usuário**: informe nome completo, login (sugerido a partir do nome,
-  ex.: `maria.souza`), cargo, registro (CREA, CRQ, matrícula) e e-mail. Ao
+  ex.: `maria.souza`), cargo, registro (CREA, CRQ, matrícula) e e-mail. Marque
+  **Pode configurar normas** só para o responsável técnico. Ao
   clicar em **Criar e gerar senha**, o sistema gera uma senha aleatória de 10
   caracteres e mostra **uma única vez**, com o botão **Copiar**. Entregue usuário
   e senha à pessoa. Se perder, gere outra.
-- **Editar** (lápis): corrige nome, login, cargo, registro e e-mail. As
+- **Editar** (lápis): corrige nome, login, cargo, registro, e-mail e a
+  permissão de configurar normas. As
   mudanças valem nos próximos relatórios; os já emitidos não mudam.
 - **Gerar nova senha** (chave): a senha antiga deixa de valer e a pessoa é
   desconectada. Marque **Senha provisória** para obrigar a pessoa a criar a
@@ -603,7 +690,8 @@ Só o mestre e o desenvolvedor veem o item **Usuários e acessos** no menu infer
 A aba **Registro de atividades** mostra quem fez o quê e quando: entradas e
 saídas, tentativas de login recusadas, usuários criados ou alterados, senhas
 trocadas ou redefinidas, ensaios iniciados, editados ou excluídos, relatórios
-gerados ou excluídos, clientes excluídos e alterações nas Configurações. Filtre
+gerados ou excluídos, clientes excluídos, normas criadas, alteradas,
+desativadas ou reativadas (com o que mudou) e alterações nas Configurações. Filtre
 por usuário ou por ação.
 
 Segurança: as senhas ficam no banco só como hash PBKDF2-SHA256 com salt
@@ -808,8 +896,20 @@ Flexão (3 pontos):
 | ASTM D3039 | Tração | Compósitos | 250 × 25 × 2,5 | 2 | — |
 | ISO 37 | Tração | Borrachas | Gravata tipo 1 | 500 | 25 |
 | ASTM D412 | Tração | Borrachas | Matriz C | 500 | 25 |
+| NBR 15561 | Tração | Tubos de PE | conforme o método | — | — |
+| NBR 14683-1 | Tração | Tubos de PE | conforme o método | — | — |
+| ISO 13953 | Tração (solda de topo) | Solda de topo de PE | conforme o método | — | — |
 | ISO 178 | Flexão | Plásticos | 80 × 10 × 4 | 2 | 64 |
 | ASTM D790 | Flexão | Plásticos | 127 × 12,7 × 3,2 | 1,4 | 51,2 |
+
+Requisitos de aprovação das normas de fábrica (relatório resumido):
+NBR 15561, alongamento ≥ 350 %; NBR 14683-1, tensão máxima ≥ 15 MPa e
+alongamento ≥ 500 %; ISO 13953, falha dúctil em todos os CPs (modelo solda de
+topo). As demais não trazem requisito: o laboratório informa no relatório ou
+cria uma norma própria com os requisitos do produto.
+
+As normas criadas pelo laboratório ficam na tabela `normas` do `tracao.db`
+(entram no backup) e aparecem junto com estas na tela **Normas**.
 
 ### 14.7 Importação por CSV
 
@@ -836,6 +936,8 @@ O servidor responde em `http://localhost:8000`. Principais rotas:
 | GET/POST/PUT/DELETE | `/api/usuarios` · `/api/usuarios/{id}` | Gestão de usuários (mestre ou desenvolvedor). Criar devolve a senha gerada. |
 | POST | `/api/usuarios/{id}/senha` | Gerar nova senha (mestre ou desenvolvedor). |
 | GET | `/api/auditoria?usuario=&acao=` | Registro de atividades (mestre ou desenvolvedor). |
+| GET | `/api/normas?tipo=&incluir_inativas=` | Normas de fábrica e do laboratório. |
+| POST/PUT/DELETE | `/api/normas` · `/api/normas/{id}` · `/api/normas/{id}/reativar` | Normas do laboratório (desenvolvedor ou usuário com "Pode configurar normas"). DELETE só desativa. |
 | GET | `/api/clp/conexao` | Estado da conexão com a IHM/CLP. |
 | GET | `/api/ensaios` · `/api/ensaios/{id}` | Lista e detalhe de ensaios de tração (`?cliente_id=`). |
 | PATCH | `/api/ensaios/{id}` | Altera só o cadastro (cliente, amostra…). |

@@ -8,6 +8,7 @@ import type {
   ConexaoCLP,
   EnsaioUpdate,
   Norma,
+  NormaIn,
   Qualidade,
   RelatorioSummary,
   ResultadoBusca,
@@ -139,8 +140,21 @@ export const relatorioUrl = (id: number, download = false): string =>
 export const buscar = (q: string, tipo: TipoBusca): Promise<{ total: number; resultados: ResultadoBusca[] }> =>
   api.get("/busca", { params: { q, tipo } }).then((r) => r.data);
 
-export const getNormas = (tipo?: "tracao" | "flexao"): Promise<Norma[]> =>
-  api.get("/normas", { params: tipo ? { tipo } : {} }).then((r) => r.data);
+export const getNormas = (tipo?: "tracao" | "flexao", incluirInativas = false): Promise<Norma[]> =>
+  api.get("/normas", { params: { ...(tipo ? { tipo } : {}), ...(incluirInativas ? { incluir_inativas: true } : {}) } })
+    .then((r) => r.data);
+
+export const criarNorma = (body: NormaIn): Promise<Norma> =>
+  api.post("/normas", body).then((r) => r.data);
+
+export const editarNorma = (id: number, body: NormaIn): Promise<Norma> =>
+  api.put(`/normas/${id}`, body).then((r) => r.data);
+
+export const desativarNorma = (id: number): Promise<void> =>
+  api.delete(`/normas/${id}`).then(() => undefined);
+
+export const reativarNorma = (id: number): Promise<Norma> =>
+  api.post(`/normas/${id}/reativar`).then((r) => r.data);
 
 export const getConexaoCLP = (): Promise<ConexaoCLP> =>
   api.get("/clp/conexao").then((r) => r.data);

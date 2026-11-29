@@ -78,7 +78,8 @@ export function useClientes() {
 }
 
 export function useNormas(tipo?: "tracao" | "flexao") {
-  return useQuery({ queryKey: ["normas", tipo], queryFn: () => api.getNormas(tipo), staleTime: Infinity });
+  // Normas do usuário mudam pela tela Normas, que invalida ["normas"] ao salvar.
+  return useQuery({ queryKey: ["normas", tipo], queryFn: () => api.getNormas(tipo), staleTime: 60_000 });
 }
 
 export function useRelatorios(params: { cliente_id?: number; ensaio_id?: number } = {}) {
