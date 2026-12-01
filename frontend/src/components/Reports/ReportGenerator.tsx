@@ -824,7 +824,7 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                         <option value=">=">mínimo ≥</option>
                         <option value="<=">máximo ≤</option>
                       </select>
-                      <input value={r.valor} onChange={e => setRequisito(i, "valor", e.target.value)} placeholder="valor" className={`${INPUT_CLS} w-full min-w-0`} />
+                      <input value={r.valor} inputMode="decimal" onChange={e => setRequisito(i, "valor", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="só o número" className={`${INPUT_CLS} w-full min-w-0`} />
                       <input value={r.referencia} onChange={e => setRequisito(i, "referencia", e.target.value)} placeholder="norma citada, ex.: NBR 15561" className={`${INPUT_CLS} w-full min-w-0`} />
                       <button type="button" title="Remover requisito" aria-label="Remover requisito"
                         onClick={() => setRequisitos(rs => rs.filter((_, idx) => idx !== i))}

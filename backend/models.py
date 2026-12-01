@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, Any, Dict
 from datetime import datetime
+import re
 
 
 class EnsaioSummary(BaseModel):
@@ -371,6 +372,15 @@ class Requisito(BaseModel):
     criterio: str = ">="               # ">=" (mínimo exigido) ou "<=" (máximo permitido)
     valor: str = ""
     referencia: str = ""               # norma/cláusula citada, ex.: "NBR 15561"
+
+    @field_validator("valor", mode="before")
+    @classmethod
+    def _so_numero(cls, v):
+        """O operador às vezes digita a unidade junto ("500%", "15 MPa", "≥ 350"). Sem
+        isto o requisito era descartado no relatório e a conclusão saía "—"."""
+        txt = str(v if v is not None else "").strip()
+        m = re.search(r"\d+(?:[.,]\d+)?", txt.replace(" ", ""))
+        return m.group(0) if m else txt
 
 class ReportRequest(BaseModel):
     ensaio_id: int

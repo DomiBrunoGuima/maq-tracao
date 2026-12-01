@@ -129,6 +129,15 @@ def test_resumido_conclusao_pelos_requisitos_do_laboratorio():
     assert "REPROVADO" in html and ">Reprovado<" in html
 
 
+def test_requisito_digitado_com_unidade_ainda_conta():
+    # O cliente digitou "45 MPa" / "500%" no valor: antes o requisito sumia e a conclusão saía "—"
+    df = _df()
+    req = _req_resumido(requisitos=[{"propriedade": "tensao_max", "criterio": ">=", "valor": "45 MPa",
+                                     "referencia": "NBR 15561"}])
+    html = generate_html_report(SimpleNamespace(nome="CP1"), df, calculate_kpis(df), req, comparacao_series=_lote())
+    assert "≥ 45 MPa (NBR 15561)" in html and "APROVADO" in html
+
+
 def test_nbr14683_tensao_e_alongamento_minimos():
     df = _df()
     reqs = [{"propriedade": "tensao_max", "criterio": ">=", "valor": "15", "referencia": "NBR 14683-1"},
