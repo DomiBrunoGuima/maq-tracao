@@ -814,18 +814,23 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                     </span>
                   )}
                   {requisitos.map((r, i) => (
-                    <div key={i} className="grid grid-cols-[1.3fr_0.7fr_0.8fr_1.4fr_auto] gap-2 items-center">
-                      <select value={r.propriedade} onChange={e => setRequisito(i, "propriedade", e.target.value)} className={INPUT_CLS}>
+                    // minmax(0, …) e min-w-0: sem isso os campos não encolhem, a linha passa da
+                    // largura da janela em telas menores e o botão de remover fica escondido.
+                    <div key={i} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_auto] gap-2 items-center">
+                      <select value={r.propriedade} onChange={e => setRequisito(i, "propriedade", e.target.value)} className={`${INPUT_CLS} w-full min-w-0`}>
                         {PROPRIEDADES.map(([k, l, u]) => <option key={k} value={k}>{l} ({u})</option>)}
                       </select>
-                      <select value={r.criterio} onChange={e => setRequisito(i, "criterio", e.target.value)} className={INPUT_CLS}>
+                      <select value={r.criterio} onChange={e => setRequisito(i, "criterio", e.target.value)} className={`${INPUT_CLS} w-full min-w-0`}>
                         <option value=">=">mínimo ≥</option>
                         <option value="<=">máximo ≤</option>
                       </select>
-                      <input value={r.valor} onChange={e => setRequisito(i, "valor", e.target.value)} placeholder="valor" className={INPUT_CLS} />
-                      <input value={r.referencia} onChange={e => setRequisito(i, "referencia", e.target.value)} placeholder="norma citada, ex.: NBR 15561" className={INPUT_CLS} />
-                      <button type="button" onClick={() => setRequisitos(rs => rs.filter((_, idx) => idx !== i))}
-                        className="text-muted hover:text-red-400 transition-colors"><Trash2 size={13} /></button>
+                      <input value={r.valor} onChange={e => setRequisito(i, "valor", e.target.value)} placeholder="valor" className={`${INPUT_CLS} w-full min-w-0`} />
+                      <input value={r.referencia} onChange={e => setRequisito(i, "referencia", e.target.value)} placeholder="norma citada, ex.: NBR 15561" className={`${INPUT_CLS} w-full min-w-0`} />
+                      <button type="button" title="Remover requisito" aria-label="Remover requisito"
+                        onClick={() => setRequisitos(rs => rs.filter((_, idx) => idx !== i))}
+                        className="p-2 rounded-lg border border-border text-muted hover:text-red-400 hover:border-red-400/60 transition-colors">
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   ))}
                   <button type="button"
