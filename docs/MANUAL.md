@@ -375,7 +375,7 @@ dados medidos ficam registrados e **não mudam**.
 2. Complete as seções:
    - **Cabeçalho / Empresa**: nome, endereço, contato e logo. O número do
      relatório é sequencial por ano (0001/2026, 0002/2026…).
-   - **Dados do cliente / OS**: cliente cadastrado ou digitado, OS, data de
+   - **Dados do cliente / PV**: cliente cadastrado ou digitado, PV (pedido de venda), data de
      recebimento, período de realização.
    - **Identificação da amostra**: ID interno, ID do cliente, foto.
    - **Objetivos**.

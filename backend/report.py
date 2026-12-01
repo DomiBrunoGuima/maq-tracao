@@ -796,8 +796,8 @@ def generate_html_report(ensaio, df: pd.DataFrame, kpis: dict, req,
     if req.include_cliente:
         c = req.cliente
         rows = []
-        if c.nome or c.os:
-            rows.append(_td2("Cliente:", c.nome, "OS:", c.os))
+        if c.nome or c.pv:
+            rows.append(_td2("Cliente:", c.nome, "PV:", c.pv))
         if c.contato:
             rows.append(_td("Contato:", c.contato))
         if c.email_cliente or c.telefone_cliente:

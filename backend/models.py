@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List, Any, Dict
 from datetime import datetime
 
@@ -311,7 +311,7 @@ class DadosEmpresa(BaseModel):
 
 class DadosCliente(BaseModel):
     nome: str = ""
-    os: str = ""
+    pv: str = ""   # Pedido de Venda (antes "os", Ordem de Serviço)
     contato: str = ""
     email_cliente: str = ""
     telefone_cliente: str = ""
@@ -321,6 +321,17 @@ class DadosCliente(BaseModel):
     cep: str = ""
     data_recebimento: str = ""
     periodo_realizacao: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _aceita_os_antiga(cls, data):
+        # Versões anteriores mandavam o número como "os" (Ordem de Serviço).
+        if isinstance(data, dict) and "os" in data:
+            data = dict(data)
+            antigo = data.pop("os")
+            if not data.get("pv"):
+                data["pv"] = antigo
+        return data
 
 class DadosAmostra(BaseModel):
     id_interno: str = ""

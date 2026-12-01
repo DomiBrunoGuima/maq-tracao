@@ -590,7 +590,7 @@ export interface DadosEmpresa {
 
 export interface DadosCliente {
   nome: string;
-  os: string;
+  pv: string;
   contato: string;
   email_cliente: string;
   telefone_cliente: string;

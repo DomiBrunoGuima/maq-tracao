@@ -21,7 +21,7 @@ O laboratório não é responsável em caso de interpretação ou uso indevido q
 A reprodução deste documento deve ser realizada na íntegra.`;
 
 const EMPTY_EMPRESA: DadosEmpresa = { nome: "", endereco: "", telefone: "", email: "", site: "", numero_relatorio: "", logo_data_url: "" };
-const EMPTY_CLIENTE: DadosCliente = { nome: "", os: "", contato: "", email_cliente: "", telefone_cliente: "", endereco: "", bairro: "", cidade_uf: "", cep: "", data_recebimento: "", periodo_realizacao: "" };
+const EMPTY_CLIENTE: DadosCliente = { nome: "", pv: "", contato: "", email_cliente: "", telefone_cliente: "", endereco: "", bairro: "", cidade_uf: "", cep: "", data_recebimento: "", periodo_realizacao: "" };
 const EMPTY_AMOSTRA: DadosAmostra = { id_interno: "", id_cliente: "", imagem_data_url: "" };
 const EMPTY_CONDICOES: CondicoesEnsaio = {
   temp_laboratorio: "", umidade_laboratorio: "", temp_ensaio: "",
@@ -541,7 +541,7 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
           </SectionCard>
 
           {/* Cliente */}
-          <SectionCard title="Dados do Cliente / OS" enabled={flags.include_cliente} onToggle={() => toggleFlag("include_cliente")}>
+          <SectionCard title="Dados do Cliente / PV" enabled={flags.include_cliente} onToggle={() => toggleFlag("include_cliente")}>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 col-span-2">
                 <span className="text-xs text-muted">Cliente cadastrado</span>
@@ -552,7 +552,7 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                 </select>
               </label>
               <Field label="Cliente" value={cliente.nome} onChange={v => setCliente("nome", v)} />
-              <Field label="OS (Ordem de Serviço)" value={cliente.os} onChange={v => setCliente("os", v)} />
+              <Field label="PV (Pedido de Venda)" value={cliente.pv} onChange={v => setCliente("pv", v)} />
               <Field label="Contato" value={cliente.contato} onChange={v => setCliente("contato", v)} />
               <Field label="E-mail" value={cliente.email_cliente} onChange={v => setCliente("email_cliente", v)} />
               <Field label="Telefone" value={cliente.telefone_cliente} onChange={v => setCliente("telefone_cliente", v)} />
