@@ -362,9 +362,23 @@ def _kpis_do_cp(cp: tuple) -> dict:
     return calculate_kpis(cp[1])
 
 
-def _linhas_por_cp(cps: list[tuple], condicoes) -> list[dict]:
-    """Fmax, σmax e alongamento final de cada CP. O alongamento usa a distância entre
-    garras quando ela foi informada; senão usa L₀."""
+def _formula_alongamento(req) -> str:
+    """Forma do alongamento final escolhida no relatório: "menos_l0" = (d − base)/base × 100
+    (padrão, decisão do Bruno em 01/12/2026) ou "d_l0" = d/base × 100."""
+    return "d_l0" if (getattr(req, "alongamento_formula", "") or "") == "d_l0" else "menos_l0"
+
+
+def _nota_alongamento(req, linha: dict) -> str:
+    base = "distância entre garras" if linha.get("base_garras") else "L₀"
+    sim = "Lg" if linha.get("base_garras") else "L₀"
+    if _formula_alongamento(req) == "d_l0":
+        return f"Alongamento final = d / {sim} × 100 (d = deslocamento final; {sim} = {base})."
+    return f"Alongamento final = (d − {sim}) / {sim} × 100 (d = deslocamento final; {sim} = {base})."
+
+
+def _linhas_por_cp(cps: list[tuple], condicoes, formula: str = "menos_l0") -> list[dict]:
+    """Fmax, σmax e alongamento final de cada CP, com base = distância entre garras quando
+    ela foi informada; senão L₀. formula: "menos_l0" = (d − base)/base × 100; "d_l0" = d/base × 100."""
     garras = _float_br(getattr(condicoes, "distancia_garras_mm", ""))
     linhas = []
     for cp in cps:
@@ -382,7 +396,10 @@ def _linhas_por_cp(cps: list[tuple], condicoes) -> list[dict]:
             tensao = k.get("tensao_max_MPa")
         base = garras or l0
         desl = k.get("deslocamento_final_mm")
-        along = (desl / base * 100) if (desl is not None and base) else k.get("alonga_final_pct")
+        if formula == "d_l0":
+            along = (desl / base * 100) if (desl is not None and base) else k.get("alonga_final_pct")
+        else:
+            along = ((desl - base) / base * 100) if (desl is not None and base) else k.get("alonga_final_menos_l0_pct")
         linhas.append({"id": k.get("ensaio_id"), "nome": nome, "df": cdf, "kpis": k, "area": area, "l0": l0,
                        "base": base, "base_garras": bool(garras),
                        "forca_max": fmax, "tensao_max": tensao, "alongamento": along})
@@ -519,7 +536,8 @@ def _resultados_resumido(cps, linhas, req, fig_num, tab_num, kpis, tensao_max, a
             f'<table style="width:85%;margin:0 auto 6px"><thead><tr>'
             f'<th {_TH}>Corpo de prova</th><th {_TH}>Fmax (N)</th><th {_TH}>σmax (MPa)</th>'
             f'<th {_TH}>Alongamento final (%)</th></tr></thead><tbody>{corpo}</tbody></table>'
-            '<div style="margin-bottom:18px"></div>'
+            f'<p style="text-align:center;font-size:8.5pt;color:#555;margin-bottom:18px">'
+            f'{_esc(_nota_alongamento(req, linhas[0]))}</p>'
         )
 
     if getattr(req, "include_tabela_detalhada", False):
@@ -974,7 +992,7 @@ def generate_html_report(ensaio, df: pd.DataFrame, kpis: dict, req,
     # ── SEÇÃO 4: RESULTADOS ───────────────────
     linhas_cp: list[dict] = []
     if resumido:
-        linhas_cp = _linhas_por_cp(cps, req.condicoes)
+        linhas_cp = _linhas_por_cp(cps, req.condicoes, _formula_alongamento(req))
     if resumido and req.include_resultados:
         sec_num += 1
         body_parts.append(_section_header(sec_num, "Resultados"))

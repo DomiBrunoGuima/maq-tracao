@@ -138,6 +138,17 @@ def test_requisito_digitado_com_unidade_ainda_conta():
     assert "≥ 45 MPa (NBR 15561)" in html and "APROVADO" in html
 
 
+def test_alongamento_nas_duas_formas():
+    df = _df()
+    k = calculate_kpis(df)
+    html_menos = generate_html_report(SimpleNamespace(nome="CP1"), df, k, _req_resumido(), comparacao_series=_lote())
+    html_d = generate_html_report(SimpleNamespace(nome="CP1"), df, k, _req_resumido(alongamento_formula="d_l0"),
+                                  comparacao_series=_lote())
+    assert "Alongamento final = (d − " in html_menos
+    assert "Alongamento final = d / " in html_d
+    assert html_menos != html_d
+
+
 def test_nbr14683_tensao_e_alongamento_minimos():
     df = _df()
     reqs = [{"propriedade": "tensao_max", "criterio": ">=", "valor": "15", "referencia": "NBR 14683-1"},

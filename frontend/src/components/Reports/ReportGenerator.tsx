@@ -77,6 +77,8 @@ const PREPARACAO_OPCOES = ["Injeção", "Usinagem", "Prensagem", "Estampagem", "
 
 // ── helpers ──────────────────────────────────────────────────
 
+type AlongFormula = "menos_l0" | "d_l0";
+
 const INPUT_CLS = "bg-bg border border-border rounded-lg px-3 py-1.5 text-sm text-white \
 focus:outline-none focus:border-accent transition-colors font-mono";
 
@@ -264,6 +266,15 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
     }));
   }
   const [conclusaoManual, setConclusaoManual] = useState("");
+  // Forma do alongamento final no relatório resumido; lembra a última escolha neste PC.
+  const [alongFormula, setAlongFormula] = useState<AlongFormula>(() => {
+    try { return localStorage.getItem("relatorio.alongamento_formula") === "d_l0" ? "d_l0" : "menos_l0"; }
+    catch { return "menos_l0"; }
+  });
+  function escolherAlongFormula(v: AlongFormula) {
+    setAlongFormula(v);
+    try { localStorage.setItem("relatorio.alongamento_formula", v); } catch { /* sem armazenamento */ }
+  }
   const [extras, setExtras] = useState({
     include_sumario: flexao,
     include_tabela_detalhada: false,
@@ -399,6 +410,7 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
         graficos: resumido ? graficos : [],
         requisitos: requisitos.filter(r => r.valor.trim()),
         conclusao_manual: conclusaoManual,
+        alongamento_formula: alongFormula,
         norma_relatorio: normaRelatorio,
         falhas: iso13953 ? falhas : {},
         ...(iso13953 ? { requisitos: [] } : {}),
@@ -478,6 +490,15 @@ export default function ReportGenerator({ ensaioId, tipo = "tracao", onClose }: 
                     <select value={escopo} onChange={e => setEscopo(e.target.value as "teste" | "lote")} className={INPUT_CLS}>
                       <option value="teste">Um teste (este CP)</option>
                       <option value="lote">Um lote (vários CPs)</option>
+                    </select>
+                  </label>
+                )}
+                {resumido && !iso13953 && (
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted">Alongamento final</span>
+                    <select value={alongFormula} onChange={e => escolherAlongFormula(e.target.value as AlongFormula)} className={INPUT_CLS}>
+                      <option value="menos_l0">(d − L₀) / L₀ × 100</option>
+                      <option value="d_l0">d / L₀ × 100</option>
                     </select>
                   </label>
                 )}

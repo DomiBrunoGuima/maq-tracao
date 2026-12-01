@@ -662,6 +662,7 @@ export interface ReportRequest {
   assinar_emissor?: boolean;
   requisitos?: Requisito[];
   conclusao_manual?: string;
+  alongamento_formula?: "menos_l0" | "d_l0";
   norma_relatorio?: string;
   falhas?: Record<string, string>;
   include_empresa: boolean;

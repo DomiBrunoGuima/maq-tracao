@@ -26,7 +26,7 @@ está nas seções seguintes.
 |---|---|
 | Como vocês calculam a tensão? | σ = F ÷ A. Força em N dividida pela área da seção em mm² dá MPa (1 N/mm² = 1 MPa). Ver item 3.2. |
 | De onde vem a área? | É **digitada** pelo operador (na IHM ou na tela de Controle do software). O software não mede a área. Ver item 1.2. |
-| Como é o alongamento? | Deslocamento do travessão ÷ comprimento de referência × 100. No relatório de lote a referência é a **distância entre garras**; nas telas é o **L₀**. Não há extensômetro. Ver item 3.4. |
+| Como é o alongamento? | Deslocamento do travessão ÷ comprimento de referência × 100. No relatório de lote a referência é a **distância entre garras** e dá para escolher (d − Lg)/Lg (padrão) ou d/Lg; nas telas é o **L₀**. Não há extensômetro. Ver item 3.4. |
 | A força está em kgf ou N? | As contas são **sempre em N**. A tela mostra kgf = N ÷ 9,80665 só para leitura. Ver item 2.1. |
 | Como é o módulo de elasticidade? | Reta ajustada (mínimos quadrados) na curva σ × ε, só no trecho elástico que o software detecta. A inclinação é o E. Ver item 3.5. |
 | O que é o R²? | Mede o quanto os pontos do trecho elástico estão alinhados na reta. 1 = reta perfeita. Abaixo de 0,98 o software avisa. Ver item 3.6. |
@@ -204,13 +204,13 @@ software mostra três versões, e é importante saber qual está em cada lugar.
 |---|---|---|
 | Alongamento na força máxima | d(no instante da Fmáx) ÷ L₀ × 100 | Tela de resultado, Comparação, relatório completo |
 | Alongamento final | d(última leitura do ensaio) ÷ L₀ × 100 | Tela de resultado, Comparação |
-| **Alongamento final do relatório de lote** | d(última leitura) ÷ **distância entre garras** × 100 (se a distância entre garras não for informada, usa L₀) | Relatório resumido (NBR 15561) e conclusão |
+| **Alongamento final do relatório de lote** | Escolhido no formulário do relatório: **(d − Lg) ÷ Lg × 100** (padrão) ou **d ÷ Lg × 100**, com Lg = **distância entre garras** (se não for informada, usa L₀). A fórmula usada sai escrita abaixo da tabela de resultados | Relatório resumido (NBR 15561) e conclusão |
 
 - **Unidade:** %.
 - **De onde vem:** d medido; L₀ e distância entre garras digitados.
 - **Exemplo (tela):** d na Fmáx = 12 mm, L₀ = 50 mm → 12 ÷ 50 × 100 = **24 %**.
 - **Exemplo (relatório de lote):** d final = 455,4 mm, garras = 115 mm →
-  455,4 ÷ 115 × 100 = **396 %**.
+  (455,4 − 115) ÷ 115 × 100 = **296 %** (padrão) ou 455,4 ÷ 115 × 100 = **396 %**.
 - **No código:** `backend/calculator.py` (`alonga_calc_pct`,
   `alonga_final_pct`); `backend/report.py` (`_linhas_por_cp`).
 

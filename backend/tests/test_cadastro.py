@@ -241,6 +241,7 @@ def test_relatorio_por_lote_e_requisitos_reaproveitados(client):
         "graficos": ["tensao_alongamento"], "titulo": "Relatório de Resistência ao Alongamento (Tração)",
         "condicoes": {"metodo_ensaio": "ISO 13953", "distancia_garras_mm": "115"},
         "requisitos": [{"propriedade": "alongamento", "criterio": ">=", "valor": "1", "referencia": "ISO 13953"}],
+        "alongamento_formula": "d_l0",
     })
     assert r.status_code == 200
     html = r.text

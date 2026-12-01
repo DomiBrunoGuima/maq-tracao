@@ -401,6 +401,9 @@ class ReportRequest(BaseModel):
     assinar_emissor: bool = True
     requisitos: List[Requisito] = []
     conclusao_manual: str = ""         # usada quando não há requisitos: APROVADO/REPROVADO
+    # Alongamento final no relatório resumido: "menos_l0" = (d − base)/base × 100 (padrão)
+    # ou "d_l0" = d/base × 100. base = distância entre garras ou L₀.
+    alongamento_formula: str = "menos_l0"
     # Norma que define o modelo do relatório resumido:
     #   "NBR 15561" → Fmax, σmax, alongamento, mínimo e requisitos (≥ 350 %)
     #   "NBR 14683-1" → mesmo modelo; a tela já preenche σmax ≥ 15 MPa e alongamento ≥ 500 %
