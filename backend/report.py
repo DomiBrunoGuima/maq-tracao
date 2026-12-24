@@ -634,14 +634,14 @@ def _conclusao_iso13953(linhas: list[dict], req, tab_num: int) -> str:
     linhas_html = (
         f'<tr><td style="border:1px solid #bbb;padding:5px 9px;font-weight:bold">Tipo de falha '
         f'({len(linhas)} CP{"s" if len(linhas) != 1 else ""})</td>'
-        f'<td {_TD_TXT}>{_esc(valor)}</td><td {_TD_TXT}>Falha dúctil (ISO 13953)</td>'
+        f'<td {_TD_TXT}>{_esc(valor)}</td>'
         f'<td style="border:1px solid #bbb;padding:5px 9px;font-weight:bold{cor_res}">{res}</td></tr>'
     )
     if conclusao:
         cor = "#15803d" if conclusao == "APROVADO" else "#b91c1c" if conclusao == "REPROVADO" else "#1a1a1a"
         linhas_html += (
             f'<tr><td style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;background:#f4f6f9">Conclusão</td>'
-            f'<td colspan="3" class="conclusao" style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;'
+            f'<td colspan="2" class="conclusao" style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;'
             f'font-size:12pt;letter-spacing:1px;color:{cor}">{_esc(conclusao)}</td></tr>'
         )
     return (
@@ -650,7 +650,7 @@ def _conclusao_iso13953(linhas: list[dict], req, tab_num: int) -> str:
         f'Tabela {tab_num} – Resumo dos Resultados.</p>'
         f'<table style="width:90%;margin:0 auto 20px"><thead><tr>'
         f'<th {_TH}>Propriedade</th><th {_TH}>Resultado obtido</th>'
-        f'<th {_TH}>Requisito normativo</th><th {_TH}>Resultado</th></tr></thead>'
+        f'<th {_TH}>Resultado</th></tr></thead>'
         f'<tbody>{linhas_html}</tbody></table>'
     )
 
@@ -686,17 +686,15 @@ def _conclusao_resumida(linhas: list[dict], req, tab_num: int) -> str:
         valor = (est[1] if usa_maior else est[0]) if est else None
         if n > 1:
             rotulo += " (maior valor encontrado)" if usa_maior else " (menor valor encontrado)"
-        req_txt, res_txt = "—", "—"
+        # O requisito (critério e norma) decide o Resultado, mas não sai escrito na tabela.
+        res_txt = "—"
         if reqs:
-            partes_req, oks = [], []
+            oks = []
             for r in reqs:
                 lim = _float_br(r.valor)
-                sinal = "≤" if r.criterio == "<=" else "≥"
-                partes_req.append(f"{sinal} {r.valor.strip()} {unidade}" + (f" ({r.referencia.strip()})" if r.referencia.strip() else ""))
                 if est:
                     v = est[1] if r.criterio == "<=" else est[0]
                     oks.append(v <= lim if r.criterio == "<=" else v >= lim)
-            req_txt = "; ".join(partes_req)
             if oks:
                 ok = all(oks)
                 resultados.append(ok)
@@ -705,7 +703,6 @@ def _conclusao_resumida(linhas: list[dict], req, tab_num: int) -> str:
         linhas_html += (
             f'<tr><td style="border:1px solid #bbb;padding:5px 9px;font-weight:bold">{_esc(rotulo)}</td>'
             f'<td {_TD_NUM}>{_num(valor, fmt)}</td><td {_TD_TXT}>{unidade}</td>'
-            f'<td {_TD_TXT}>{_esc(req_txt)}</td>'
             f'<td style="border:1px solid #bbb;padding:5px 9px;font-weight:bold{cor}">{res_txt}</td></tr>'
         )
 
@@ -717,7 +714,7 @@ def _conclusao_resumida(linhas: list[dict], req, tab_num: int) -> str:
         cor = "#15803d" if conclusao == "APROVADO" else "#b91c1c" if conclusao == "REPROVADO" else "#1a1a1a"
         linhas_html += (
             f'<tr><td style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;background:#f4f6f9">Conclusão</td>'
-            f'<td colspan="4" class="conclusao" style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;'
+            f'<td colspan="3" class="conclusao" style="border:1px solid #bbb;padding:7px 9px;font-weight:bold;'
             f'font-size:12pt;letter-spacing:1px;color:{cor}">{_esc(conclusao)}</td></tr>'
         )
     return (
@@ -726,7 +723,7 @@ def _conclusao_resumida(linhas: list[dict], req, tab_num: int) -> str:
         f'Tabela {tab_num} – Resumo dos Resultados.</p>'
         f'<table style="width:90%;margin:0 auto 20px"><thead><tr>'
         f'<th {_TH}>Propriedade</th><th {_TH}>Valor</th><th {_TH}>Unidade</th>'
-        f'<th {_TH}>Requisito normativo</th><th {_TH}>Resultado</th></tr></thead>'
+        f'<th {_TH}>Resultado</th></tr></thead>'
         f'<tbody>{linhas_html}</tbody></table>'
     )
 

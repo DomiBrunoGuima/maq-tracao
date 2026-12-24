@@ -123,7 +123,7 @@ def test_resumido_conclusao_pelos_requisitos_do_laboratorio():
                                      "referencia": "NBR 15561"}])
     html = generate_html_report(SimpleNamespace(nome="CP1"), df, calculate_kpis(df), req, comparacao_series=_lote())
     assert "APROVADO" in html and "REPROVADO" not in html
-    assert "≥ 45 MPa (NBR 15561)" in html
+    assert ">Aprovado<" in html
     req = _req_resumido(requisitos=[{"propriedade": "tensao_max", "criterio": ">=", "valor": "55"}])
     html = generate_html_report(SimpleNamespace(nome="CP1"), df, calculate_kpis(df), req, comparacao_series=_lote())
     assert "REPROVADO" in html and ">Reprovado<" in html
@@ -135,7 +135,7 @@ def test_requisito_digitado_com_unidade_ainda_conta():
     req = _req_resumido(requisitos=[{"propriedade": "tensao_max", "criterio": ">=", "valor": "45 MPa",
                                      "referencia": "NBR 15561"}])
     html = generate_html_report(SimpleNamespace(nome="CP1"), df, calculate_kpis(df), req, comparacao_series=_lote())
-    assert "≥ 45 MPa (NBR 15561)" in html and "APROVADO" in html
+    assert ">Aprovado<" in html and "APROVADO" in html
 
 
 def test_alongamento_nas_duas_formas():
@@ -156,7 +156,9 @@ def test_nbr14683_tensao_e_alongamento_minimos():
     html = generate_html_report(SimpleNamespace(nome="CP1"), df, calculate_kpis(df),
                                 _req_resumido(norma_relatorio="NBR 14683-1", requisitos=reqs),
                                 comparacao_series=_lote())
-    assert "≥ 15 MPa (NBR 14683-1)" in html and "≥ 500 % (NBR 14683-1)" in html
+    # Bruno (24/12/2026): o critério/motivo não sai na conclusão; só o resultado de cada linha.
+    assert "Requisito normativo" not in html and "≥ 15 MPa" not in html and "≥ 500 %" not in html
+    assert "Aprovado" in html and "Reprovado" in html
     assert 'class="conclusao"' in html
 
 
