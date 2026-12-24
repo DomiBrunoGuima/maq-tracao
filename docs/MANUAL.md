@@ -641,6 +641,7 @@ criados na tela:
 |---|---|---|
 | `mestre` | Cliente (responsável pela máquina) | Criar e gerenciar usuários, liberar quem configura normas e ver o registro de atividades. Opera a máquina e gera relatórios como os demais. **Não** abre as Configurações e **não** edita normas. |
 | `desenvolvedor` | AUTOMATIC | Tudo: Configurações, registradores, CLP/IHM, backup, normas e o **modo vendido** (só tração ou tração + flexão), além de gerenciar usuários. |
+| Usuários com **Perfil mestre** | Administradores do cliente, cada um com login e senha próprios | O mesmo que o `mestre`: criar e gerenciar usuários (inclusive outros mestres), gerar senhas e ver o registro de atividades. Também **não** abrem as Configurações. Como são pessoas identificadas, assinam os relatórios que emitem. |
 | Usuários criados | Operadores | Operar a máquina, cadastros, relatórios, consultar normas, trocar a própria senha. |
 | Usuários com **Pode configurar normas** | Responsável técnico | Tudo dos usuários, mais criar, editar e desativar as normas do laboratório (ver [9.1](#91-normas-de-fábrica-e-do-laboratório)). |
 
@@ -668,16 +669,19 @@ não pode ser alterado, desativado nem excluído, e funciona mesmo com o banco
 vazio (instalação nova ou banco restaurado). Guarde a senha em lugar seguro e
 não use o mestre para operar a máquina no dia a dia.
 
-Só o mestre e o desenvolvedor veem o item **Usuários e acessos** no menu inferior. Nessa tela:
+Só o mestre, os usuários com **Perfil mestre** e o desenvolvedor veem o item
+**Usuários e acessos** no menu inferior. Nessa tela:
 
 - **Novo usuário**: informe nome completo, login (sugerido a partir do nome,
   ex.: `maria.souza`), cargo, registro (CREA, CRQ, matrícula) e e-mail. Marque
-  **Pode configurar normas** só para o responsável técnico. Ao
+  **Pode configurar normas** só para o responsável técnico e **Perfil mestre**
+  só para quem vai administrar os acessos. Ao
   clicar em **Criar e gerar senha**, o sistema gera uma senha aleatória de 10
   caracteres e mostra **uma única vez**, com o botão **Copiar**. Entregue usuário
   e senha à pessoa. Se perder, gere outra.
-- **Editar** (lápis): corrige nome, login, cargo, registro, e-mail e a
-  permissão de configurar normas. As
+- **Editar** (lápis): corrige nome, login, cargo, registro, e-mail e as
+  permissões (configurar normas, perfil mestre). Ninguém tira o próprio perfil
+  mestre, nem desativa ou exclui o próprio acesso: peça a outro mestre. As
   mudanças valem nos próximos relatórios; os já emitidos não mudam.
 - **Gerar nova senha** (chave): a senha antiga deixa de valer e a pessoa é
   desconectada. Marque **Senha provisória** para obrigar a pessoa a criar a
