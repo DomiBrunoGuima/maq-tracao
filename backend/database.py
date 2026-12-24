@@ -142,6 +142,9 @@ class UsuarioDB(Base):
     # Pode criar/editar as normas do usuário (liberado pelo acesso mestre). O
     # desenvolvedor sempre pode; o mestre só gerencia usuários.
     configura_normas = Column(Boolean, default=False)
+    # Perfil mestre: gerencia usuários (inclusive outros mestres) e vê a auditoria,
+    # como o acesso mestre fixo. Não abre as Configurações (só o desenvolvedor).
+    mestre = Column(Boolean, default=False)
 
 
 class SessaoDB(Base):

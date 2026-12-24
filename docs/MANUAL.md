@@ -933,7 +933,7 @@ O servidor responde em `http://localhost:8000`. Principais rotas:
 | POST | `/api/auth/login` · `/api/auth/logout` | Entrar e sair. O login devolve o cookie de sessão `maq_sessao`. |
 | GET | `/api/auth/me` | Usuário logado. |
 | POST | `/api/auth/senha` | Trocar a própria senha. |
-| GET/POST/PUT/DELETE | `/api/usuarios` · `/api/usuarios/{id}` | Gestão de usuários (mestre ou desenvolvedor). Criar devolve a senha gerada. |
+| GET/POST/PUT/DELETE | `/api/usuarios` · `/api/usuarios/{id}` | Gestão de usuários (mestre, perfil mestre ou desenvolvedor). Campo `mestre` dá o perfil mestre. Criar devolve a senha gerada. |
 | POST | `/api/usuarios/{id}/senha` | Gerar nova senha (mestre ou desenvolvedor). |
 | GET | `/api/auditoria?usuario=&acao=` | Registro de atividades (mestre ou desenvolvedor). |
 | GET | `/api/normas?tipo=&incluir_inativas=` | Normas de fábrica e do laboratório. |

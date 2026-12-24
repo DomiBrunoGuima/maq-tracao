@@ -14,7 +14,7 @@ const inputCls =
   "w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm text-white " +
   "focus:outline-none focus:border-accent transition-colors placeholder:text-muted/40";
 
-const VAZIO: UsuarioIn = { login: "", nome: "", cargo: "", registro: "", email: "", ativo: true, configura_normas: false };
+const VAZIO: UsuarioIn = { login: "", nome: "", cargo: "", registro: "", email: "", ativo: true, configura_normas: false, mestre: false };
 
 const ACOES: Record<string, string> = {
   login: "Entrou no sistema",
@@ -103,6 +103,7 @@ export default function UsuariosView() {
 
 function ListaUsuarios() {
   const qc = useQueryClient();
+  const { usuario: eu } = useAuth();
   const { data: lista, isLoading } = useQuery({ queryKey: ["usuarios"], queryFn: getUsuarios });
   const [editando, setEditando] = useState<Usuario | "novo" | null>(null);
   const [credencial, setCredencial] = useState<{ usuario: Usuario; senha: string; nova: boolean } | null>(null);
@@ -165,18 +166,23 @@ function ListaUsuarios() {
                   {!u.ativo ? <span className="text-muted">Desativado</span>
                     : u.trocar_senha ? <span className="text-amber-300">Senha provisória</span>
                     : <span className="text-emerald-300">Ativo</span>}
+                  {u.mestre && <span className="flex items-center gap-1 text-[11px] text-amber-300"><ShieldCheck size={11} /> Mestre</span>}
                   {u.configura_normas && <span className="block text-[11px] text-accent">Configura normas</span>}
                 </td>
                 <td className="px-4 py-2.5">
                   <div className="flex justify-end gap-1">
                     <Acao title="Editar dados" onClick={() => setEditando(u)}><Pencil size={14} /></Acao>
                     <Acao title="Gerar nova senha" onClick={() => setResetando(u)}><KeyRound size={14} /></Acao>
-                    <Acao title={u.ativo ? "Desativar acesso" : "Reativar acesso"} onClick={() => alternarAtivo.mutate(u)}>
-                      {u.ativo ? <UserX size={14} /> : <UserCheck size={14} />}
-                    </Acao>
-                    <Acao title="Excluir usuário" perigo onClick={() => {
-                      if (window.confirm(`Excluir o acesso de "${u.nome}"? Os ensaios e relatórios dele continuam com o nome gravado. Para só impedir o acesso, prefira desativar.`)) excluir.mutate(u);
-                    }}><Trash2 size={14} /></Acao>
+                    {u.id !== eu.id && (
+                      <>
+                        <Acao title={u.ativo ? "Desativar acesso" : "Reativar acesso"} onClick={() => alternarAtivo.mutate(u)}>
+                          {u.ativo ? <UserX size={14} /> : <UserCheck size={14} />}
+                        </Acao>
+                        <Acao title="Excluir usuário" perigo onClick={() => {
+                          if (window.confirm(`Excluir o acesso de "${u.nome}"? Os ensaios e relatórios dele continuam com o nome gravado. Para só impedir o acesso, prefira desativar.`)) excluir.mutate(u);
+                        }}><Trash2 size={14} /></Acao>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -192,6 +198,7 @@ function ListaUsuarios() {
       {editando && (
         <FormUsuario
           inicial={editando === "novo" ? null : editando}
+          proprio={editando !== "novo" && editando.id === eu.id}
           onFechar={() => setEditando(null)}
           onSalvo={(r) => { setEditando(null); atualizar(); if (r) setCredencial({ ...r, nova: true }); }}
         />
@@ -228,8 +235,9 @@ function Modal({ titulo, onFechar, children }: { titulo: string; onFechar: () =>
   );
 }
 
-function FormUsuario({ inicial, onFechar, onSalvo }: {
+function FormUsuario({ inicial, proprio, onFechar, onSalvo }: {
   inicial: Usuario | null;
+  proprio?: boolean;
   onFechar: () => void;
   onSalvo: (criado: { usuario: Usuario; senha: string } | null) => void;
 }) {
@@ -289,7 +297,19 @@ function FormUsuario({ inicial, onFechar, onSalvo }: {
             </span>
           </span>
         </label>
-        {inicial && (
+        <label className={clsx("flex items-start gap-2 text-sm text-slate-300", proprio && inicial?.mestre && "opacity-60")}>
+          <input type="checkbox" className="mt-0.5" checked={f.mestre} disabled={proprio && inicial?.mestre}
+            onChange={(e) => set("mestre", e.target.checked)} />
+          <span>
+            Perfil mestre
+            <span className="block text-[11px] text-muted">
+              Gerencia usuários (inclusive cria outros mestres), gera senhas e vê o registro de atividades,
+              com login e senha próprios. Não abre as Configurações da máquina.
+              {proprio && inicial?.mestre && " Você não pode tirar o seu próprio perfil mestre."}
+            </span>
+          </span>
+        </label>
+        {inicial && !proprio && (
           <label className="flex items-center gap-2 text-sm text-slate-300">
             <input type="checkbox" checked={f.ativo} onChange={(e) => set("ativo", e.target.checked)} />
             Acesso ativo

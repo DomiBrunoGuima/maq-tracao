@@ -416,7 +416,7 @@ def usuario_atual(request: Request) -> "usuarios.Usuario":
 
 
 def exigir_gestor(request: Request) -> None:
-    """Gestão de usuários e auditoria: acesso mestre (cliente) ou desenvolvedor."""
+    """Gestão de usuários e auditoria: acesso mestre (fixo ou usuário com perfil mestre) ou desenvolvedor."""
     if not usuario_atual(request).gerencia_usuarios:
         raise HTTPException(status_code=403, detail="Só o acesso mestre pode fazer isso.")
 
@@ -2415,6 +2415,7 @@ class _UsuarioIn(BaseModel):
     email: str = ""
     ativo: bool = True
     configura_normas: bool = False   # pode criar/editar as normas do usuário
+    mestre: bool = False             # perfil mestre: gerencia usuários e vê a auditoria
 
 
 class _NovaSenhaIn(BaseModel):
@@ -2428,7 +2429,7 @@ def _usuario_out(u: UsuarioDB) -> dict:
         "id": u.id, "login": u.login, "nome": u.nome, "cargo": u.cargo or "",
         "registro": u.registro or "", "email": u.email or "", "ativo": bool(u.ativo),
         "trocar_senha": bool(u.trocar_senha), "configura_normas": bool(u.configura_normas),
-        "created_at": u.created_at,
+        "mestre": bool(u.mestre), "created_at": u.created_at,
         "ultimo_login": u.ultimo_login,
     }
 
@@ -2525,11 +2526,12 @@ def criar_usuario(body: _UsuarioIn, request: Request, db: Session = Depends(get_
     senha = usuarios.gerar_senha()
     u = UsuarioDB(login=login, nome=nome, cargo=body.cargo.strip(), registro=body.registro.strip(),
                   email=body.email.strip(), ativo=body.ativo, senha_hash=usuarios.hash_senha(senha),
-                  trocar_senha=False, configura_normas=body.configura_normas)
+                  trocar_senha=False, configura_normas=body.configura_normas, mestre=body.mestre)
     db.add(u)
     db.commit()
+    extras = [t for t, ok in (("perfil mestre", body.mestre), ("pode configurar normas", body.configura_normas)) if ok]
     _auditar(request, db, "usuario_criado",
-             f"{login} — {nome}" + (" (pode configurar normas)" if body.configura_normas else ""))
+             f"{login} — {nome}" + (f" ({', '.join(extras)})" if extras else ""))
     # A senha gerada só aparece agora; no banco fica só o hash.
     return {"usuario": _usuario_out(u), "senha": senha}
 
@@ -2542,11 +2544,18 @@ def editar_usuario(id: int, body: _UsuarioIn, request: Request, db: Session = De
     login, nome = _valida_usuario_in(body)
     if db.query(UsuarioDB).filter(UsuarioDB.login == login, UsuarioDB.id != id).first():
         raise HTTPException(status_code=409, detail=f"Já existe um usuário com o login '{login}'.")
+    if id == usuario_atual(request).id:
+        # Evita que um mestre se tranque fora da gestão de usuários por engano.
+        if u.mestre and not body.mestre:
+            raise HTTPException(status_code=422, detail="Você não pode tirar o seu próprio perfil mestre. Peça a outro mestre.")
+        if not body.ativo:
+            raise HTTPException(status_code=422, detail="Você não pode desativar o seu próprio acesso.")
     antes = _usuario_out(u)
     u.login, u.nome = login, nome
     u.cargo, u.registro, u.email = body.cargo.strip(), body.registro.strip(), body.email.strip()
     u.ativo = body.ativo
     u.configura_normas = body.configura_normas
+    u.mestre = body.mestre
     u.updated_at = _utcnow()
     db.commit()
     if not u.ativo:
@@ -2555,6 +2564,8 @@ def editar_usuario(id: int, body: _UsuarioIn, request: Request, db: Session = De
     mudou = [k for k in ("login", "nome", "cargo", "registro", "email", "ativo") if antes[k] != depois[k]]
     if antes["configura_normas"] != depois["configura_normas"]:
         mudou.append("pode configurar normas" if depois["configura_normas"] else "não pode mais configurar normas")
+    if antes["mestre"] != depois["mestre"]:
+        mudou.append("recebeu perfil mestre" if depois["mestre"] else "perdeu o perfil mestre")
     _auditar(request, db, "usuario_editado", f"{login}: {', '.join(mudou) or 'sem mudanças'}")
     return depois
 
@@ -2584,6 +2595,8 @@ def excluir_usuario(id: int, request: Request, db: Session = Depends(get_db)):
     u = db.query(UsuarioDB).filter(UsuarioDB.id == id).first()
     if not u:
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    if id == usuario_atual(request).id:
+        raise HTTPException(status_code=422, detail="Você não pode excluir o seu próprio acesso.")
     detalhe = f"{u.login} — {u.nome}"
     usuarios.encerrar_sessoes_do_usuario(db, u.id)
     db.delete(u)

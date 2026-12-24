@@ -147,6 +147,43 @@ def test_gestao_de_usuarios(cli):
     assert cli.get("/api/usuarios").json() == []
 
 
+def test_mestre_cria_outros_mestres(cli):
+    _login(cli, "mestre", SENHA_MESTRE)
+    novo = _criar(cli, login="ana.lima", nome="Ana Lima", mestre=True)
+    assert novo["usuario"]["mestre"] is True
+    ana = TestClient(main.app)
+    me = _login(ana, "ana.lima", novo["senha"]).json()
+    # Gerencia usuários como o mestre fixo, mas assina como pessoa e não abre Configurações
+    assert me["gerencia_usuarios"] is True and me["perfil_mestre"] is True
+    assert me["mestre"] is False and me["configura"] is False
+    assert ana.put("/api/config", json={}).status_code == 403
+    assert ana.get("/api/auditoria").status_code == 200
+
+    # O novo mestre cria outro mestre e um operador
+    bia = _criar(ana, login="bia.costa", nome="Bia Costa", mestre=True)
+    op = _criar(ana, login="caio.reis", nome="Caio Reis")
+    assert op["usuario"]["mestre"] is False
+    ana_id = novo["usuario"]["id"]
+
+    # Não tira o próprio perfil mestre, não se desativa nem se exclui
+    base = {"login": "ana.lima", "nome": "Ana Lima"}
+    assert ana.put(f"/api/usuarios/{ana_id}", json={**base, "mestre": False}).status_code == 422
+    assert ana.put(f"/api/usuarios/{ana_id}", json={**base, "mestre": True, "ativo": False}).status_code == 422
+    assert ana.delete(f"/api/usuarios/{ana_id}").status_code == 422
+    assert ana.put(f"/api/usuarios/{ana_id}", json={**base, "mestre": True, "cargo": "Qualidade"}).status_code == 200
+
+    # Outro mestre pode tirar o perfil, e o acesso à gestão cai na hora
+    bia_c = TestClient(main.app)
+    _login(bia_c, "bia.costa", bia["senha"])
+    assert bia_c.put(f"/api/usuarios/{ana_id}", json={**base, "mestre": False}).status_code == 200
+    assert ana.get("/api/usuarios").status_code == 403
+    assert ana.get("/api/ensaios").status_code == 200
+
+    detalhes = " | ".join(a["detalhe"] for a in cli.get("/api/auditoria").json())
+    assert "ana.lima — Ana Lima (perfil mestre)" in detalhes
+    assert "perdeu o perfil mestre" in detalhes
+
+
 def test_bloqueio_por_tentativas(cli):
     for _ in range(usuarios.MAX_TENTATIVAS):
         assert _login(cli, "mestre", "errada").status_code == 401

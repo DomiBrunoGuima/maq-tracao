@@ -705,8 +705,10 @@ export interface UsuarioLogado {
   mestre: boolean;
   // Acesso desenvolvedor (AUTOMATIC): acesso completo
   desenvolvedor: boolean;
-  // Pode abrir Usuários e acessos (mestre e desenvolvedor)
+  // Pode abrir Usuários e acessos (mestre, usuário com perfil mestre e desenvolvedor)
   gerencia_usuarios: boolean;
+  // Usuário cadastrado com perfil mestre (não é o acesso fixo "mestre")
+  perfil_mestre: boolean;
   // Pode abrir as Configurações: registradores, CLP, modo da máquina (só o desenvolvedor)
   configura: boolean;
   // Pode criar/editar as normas do usuário (desenvolvedor ou liberado pelo mestre)
@@ -724,6 +726,7 @@ export interface Usuario {
   ativo: boolean;
   trocar_senha: boolean;
   configura_normas: boolean;
+  mestre: boolean;
   created_at: string;
   ultimo_login: string | null;
 }
@@ -736,6 +739,7 @@ export interface UsuarioIn {
   email: string;
   ativo: boolean;
   configura_normas: boolean;
+  mestre: boolean;
 }
 
 export interface EventoAuditoria {

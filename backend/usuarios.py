@@ -7,7 +7,11 @@
   Configurações e o modo da máquina (só tração ou tração + flexão). Só o hash da senha
   fica em ``credencial_desenvolvedor.py``, gerado por
   ``instalacao/definir_senha_desenvolvedor.py``. Sem hash, o login fica desativado.
-- Usuários (operadores): criados pelo mestre, que gera a senha. Senhas guardadas com
+- Usuários (operadores): criados pelo mestre, que gera a senha. O mestre pode dar a um
+  usuário o perfil mestre: ele passa a gerenciar usuários (inclusive criar outros
+  mestres) e ver a auditoria, com login e senha próprios. Também não abre as
+  Configurações. Ninguém tira o próprio perfil mestre, nem se desativa ou se exclui.
+  Senhas guardadas com
   PBKDF2-SHA256 (200 mil iterações, salt aleatório por usuário).
 - Sessão: token aleatório num cookie HttpOnly; no banco fica só o SHA-256 do token.
   Expira após ``SESSAO_OCIOSA_H`` horas sem uso e ``SESSAO_MAX_H`` horas no total.
@@ -66,6 +70,7 @@ class Usuario:
     desenvolvedor: bool = False
     trocar_senha: bool = False
     pode_normas: bool = False          # liberado pelo mestre no cadastro do usuário
+    perfil_mestre: bool = False        # usuário cadastrado com perfil mestre
 
     @property
     def fixo(self) -> bool:
@@ -74,7 +79,7 @@ class Usuario:
 
     @property
     def gerencia_usuarios(self) -> bool:
-        return self.mestre or self.desenvolvedor
+        return self.mestre or self.desenvolvedor or self.perfil_mestre
 
     @property
     def configura(self) -> bool:
@@ -93,7 +98,7 @@ class Usuario:
             "registro": self.registro, "email": self.email, "mestre": self.mestre,
             "desenvolvedor": self.desenvolvedor, "gerencia_usuarios": self.gerencia_usuarios,
             "configura": self.configura, "configura_normas": self.configura_normas,
-            "trocar_senha": self.trocar_senha,
+            "perfil_mestre": self.perfil_mestre, "trocar_senha": self.trocar_senha,
         }
 
 
@@ -105,7 +110,7 @@ DESENVOLVEDOR = Usuario(id=DESENVOLVEDOR_ID, login=DESENVOLVEDOR_LOGIN, nome=DES
 def _de_db(u: UsuarioDB) -> Usuario:
     return Usuario(id=u.id, login=u.login, nome=u.nome, cargo=u.cargo or "", registro=u.registro or "",
                    email=u.email or "", trocar_senha=bool(u.trocar_senha),
-                   pode_normas=bool(u.configura_normas))
+                   pode_normas=bool(u.configura_normas), perfil_mestre=bool(u.mestre))
 
 
 # ── Senhas ────────────────────────────────────────────────────────────────
